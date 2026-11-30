@@ -1,41 +1,43 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c2065bsw7hhf6"]
 
-[ext_resource type="Script" path="res://src/scripts/lobby/LobbySpells.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://src/assets/back.svg" id="2_back"]
+[ext_resource type="Script" uid="uid://67cqb16iaqoh" path="res://src/scripts/lobby/LobbySpells.cs" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://b53rs2y8ta881" path="res://src/assets/back.svg" id="2_back"]
+[ext_resource type="Resource" uid="uid://2w18wkxpmhpy" path="res://src/assets/magic/spell_registry.tres" id="3_6k002"]
 [ext_resource type="PackedScene" path="res://src/scenes/lobby/lobby_spell_item.tscn" id="3_item"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu"]
 bg_color = Color(0.43519226, 0.4351923, 0.43519217, 1)
 
-[node name="LobbySpells" type="CanvasLayer"]
+[node name="LobbySpells" type="CanvasLayer" unique_id=2016668345]
 script = ExtResource("1_script")
 SpellItemScene = ExtResource("3_item")
+Registry = ExtResource("3_6k002")
 
-[node name="RootPanel" type="PanelContainer" parent="."]
+[node name="RootPanel" type="PanelContainer" parent="." unique_id=1112230887]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="RootMargin" type="MarginContainer" parent="RootPanel"]
+[node name="RootMargin" type="MarginContainer" parent="RootPanel" unique_id=1226808525]
 layout_mode = 2
 theme_override_constants/margin_left = 15
 theme_override_constants/margin_top = 15
 theme_override_constants/margin_right = 15
 theme_override_constants/margin_bottom = 15
 
-[node name="MenuPanel" type="PanelContainer" parent="RootPanel/RootMargin"]
+[node name="MenuPanel" type="PanelContainer" parent="RootPanel/RootMargin" unique_id=874101045]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_menu")
 
-[node name="MenuVBox" type="VBoxContainer" parent="RootPanel/RootMargin/MenuPanel"]
+[node name="MenuVBox" type="VBoxContainer" parent="RootPanel/RootMargin/MenuPanel" unique_id=518979151]
 layout_mode = 2
 
-[node name="TitleHBox" type="HBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox"]
+[node name="TitleHBox" type="HBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox" unique_id=2099091826]
 layout_mode = 2
 
-[node name="BackButton" type="Button" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/TitleHBox"]
+[node name="BackButton" type="Button" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/TitleHBox" unique_id=1309263634]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
@@ -47,7 +49,7 @@ flat = true
 icon_alignment = 1
 expand_icon = true
 
-[node name="ScreenTitleLabel" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/TitleHBox"]
+[node name="ScreenTitleLabel" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/TitleHBox" unique_id=169791585]
 layout_mode = 2
 size_flags_horizontal = 6
 mouse_filter = 1
@@ -55,49 +57,49 @@ theme_override_font_sizes/font_size = 24
 text = "Назначение заклинаний"
 horizontal_alignment = 1
 
-[node name="RightSpacer" type="Control" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/TitleHBox"]
+[node name="RightSpacer" type="Control" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/TitleHBox" unique_id=658929413]
 custom_minimum_size = Vector2(48, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 4
 
-[node name="SpellListMargin" type="MarginContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox"]
+[node name="SpellListMargin" type="MarginContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox" unique_id=1398546856]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 5
 theme_override_constants/margin_right = 10
 
-[node name="SpellListScroll" type="ScrollContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/SpellListMargin"]
+[node name="SpellListScroll" type="ScrollContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/SpellListMargin" unique_id=238763920]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="SpellListScrollMargin" type="MarginContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/SpellListMargin/SpellListScroll"]
+[node name="SpellListScrollMargin" type="MarginContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/SpellListMargin/SpellListScroll" unique_id=503903383]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/margin_right = 10
 
-[node name="SpellItemsVBox" type="VBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/SpellListMargin/SpellListScroll/SpellListScrollMargin"]
+[node name="SpellItemsVBox" type="VBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/SpellListMargin/SpellListScroll/SpellListScrollMargin" unique_id=814729418]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="ButtonsMargin" type="MarginContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox"]
+[node name="ButtonsMargin" type="MarginContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox" unique_id=648311329]
 layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 5
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 5
 
-[node name="ButtonsHBox" type="HBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/ButtonsMargin"]
+[node name="ButtonsHBox" type="HBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/ButtonsMargin" unique_id=1216561917]
 custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="ContinueButton" type="Button" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/ButtonsMargin/ButtonsHBox"]
+[node name="ContinueButton" type="Button" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/ButtonsMargin/ButtonsHBox" unique_id=904394196]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3

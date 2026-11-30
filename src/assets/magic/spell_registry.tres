@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpellRegistry" format=3 uid="uid://2w18wkxpmhpy"]
+
+[ext_resource type="Script" uid="uid://d1gygw4qstx72" path="res://src/scripts/game/magic/Magic.cs" id="1_ndyu2"]
+[ext_resource type="Resource" uid="uid://x68yc6bws8x5" path="res://src/assets/magic/heal.tres" id="2_rp07w"]
+[ext_resource type="Script" uid="uid://bbi50xyqw2tlo" path="res://src/scripts/game/magic/SpellRegistry.cs" id="2_uhx4y"]
+[ext_resource type="Resource" uid="uid://dikxx7g61tjsp" path="res://src/assets/magic/fireball.tres" id="3_t3lvl"]
+[ext_resource type="Script" uid="uid://b2emprglufwrk" path="res://src/scripts/game/magic/MagicBolt.cs" id="4_umud5"]
+[ext_resource type="Script" uid="uid://cqudqwkyg4wss" path="res://src/scripts/game/magic/Teleport.cs" id="5_0n3pf"]
+
+[sub_resource type="Resource" id="Resource_nuqmr"]
+script = ExtResource("4_umud5")
+metadata/_custom_type_script = "uid://b2emprglufwrk"
+
+[sub_resource type="Resource" id="Resource_d6cnr"]
+script = ExtResource("5_0n3pf")
+metadata/_custom_type_script = "uid://cqudqwkyg4wss"
+
+[resource]
+script = ExtResource("2_uhx4y")
+Spells = Array[ExtResource("1_ndyu2")]([ExtResource("2_rp07w"), ExtResource("3_t3lvl"), SubResource("Resource_nuqmr"), SubResource("Resource_d6cnr")])
+metadata/_custom_type_script = "uid://bbi50xyqw2tlo"

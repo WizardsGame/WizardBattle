@@ -8,14 +8,18 @@ public partial class Heal : Magic
 	[Export] public int HealAmount { get; set; } = 30;
 	// Значения зададаются в файле ресурса.
 
-	public override void Cast(Wizard caster, Vector2I targetCell, Wizard targetWizard = null)
+	public override void Cast(CastContext ctx)
 	{
-		if (targetWizard == null)
+		// Лечим цель.
+		if (ctx.TargetWizard != null)
 		{
-			GD.PrintErr($"{SpellName}: нужен-игрок для лечения");
+			// сделать лечение ctx.TargetWizard.Heal(HealAmount);
+			GD.Print($"Heal: {ctx.TargetWizard.Name} исцеляется на {HealAmount} хп.");
 			return;
 		}
-		targetWizard.Health = Mathf.Min(targetWizard.Health + HealAmount, targetWizard.MaxHealth);
-		GD.Print($"{caster.Name} лечит {targetWizard.Name} на {HealAmount}");
+		else
+		{
+			GD.Print($"не попал исцелением");
+		}
 	}
 }

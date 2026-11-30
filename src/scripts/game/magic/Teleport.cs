@@ -1,24 +1,61 @@
+// пока не работает, не трогать
 using Godot;
+using WizardBattle.Maps;
 
 namespace WizardBattle.Game;
 
 [GlobalClass]
 public partial class Teleport : Magic
 {
-	// Значения зададаются в файле ресурса.
-	
-	[Export] public int MaxDistance { get; set; } = 3;
-
-	public override void Cast(Wizard caster, Vector2I targetCell, Wizard targetWizard = null)
+	public Teleport()
 	{
-		var distance = Mathf.Abs(targetCell.X - caster.CurPosition.X)
-					 + Mathf.Abs(targetCell.Y - caster.CurPosition.Y); // манхэттенское расстояние
-		if (distance > MaxDistance)
+		SpellName = "Телепорт";
+		Description = "Мгновенно перемещает мага в указанную клетку.";
+		Type = SpellType.NEUTRAL;
+		Damage = 0;
+	}
+
+	public override void Cast(CastContext ctx)
+	{
+		var target = ctx.TargetCell;
+
+		// 1. В пределах карты?
+		if (!ctx.InBounds(target))
 		{
-			GD.PrintErr($"{SpellName}: слишком далеко ({distance} > {MaxDistance})");
+			GD.Print("Teleport: цель вне карты.");
 			return;
 		}
-		// caster.PlaceOnCell(targetCell, groundLayer) — нужен доступ к слою
-		GD.Print($"{caster.Name} телепортируется в {targetCell}");
+
+		// 2. Клетка проходима?
+		var cell = ctx.CellAt(target);
+		if (!IsWalkable(cell))
+		{
+			GD.Print($"Teleport: клетка ({target.X}, {target.Y}) непроходима.");
+			return;
+		}
+
+		// 3. На клетке уже кто-то стоит?
+		if (ctx.TargetWizard != null)
+		{
+			GD.Print("Teleport: клетка занята.");
+			return;
+		}
+
+		// 4. Перемещаем кастера.
+		ctx.Caster.PlaceOnCell(target, ctx.Ground);
+		GD.Print($"Teleport: {ctx.Caster.Name} → ({target.X}, {target.Y}).");
+	}
+
+	private static bool IsWalkable(VirtualCell cell)
+	{
+		// Подстрой под свою модель клеток.
+		// Если у VirtualCell есть свойство Walkable/Passable — используй его.
+		// Ниже — пример для типичной иерархии.
+		return cell switch
+		{
+			FloorCell => true,
+			WallCell => false,
+			_ => true // по умолчанию считаем проходимой
+		};
 	}
 }

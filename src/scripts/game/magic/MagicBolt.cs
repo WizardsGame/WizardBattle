@@ -7,14 +7,21 @@ public partial class MagicBolt : Magic
 {
 	// Значения зададаются в файле ресурса.
 	
-	public override void Cast(Wizard caster, Vector2I targetCell, Wizard targetWizard = null)
+	public override void Cast(CastContext ctx)
 	{
-		if (targetWizard == null)
+		// Если есть конкретная цель — бьём её.
+		if (ctx.TargetWizard != null)
 		{
-			GD.PrintErr($"{SpellName}: нужен target-игрок");
+			ctx.TargetWizard.TakeDamage(Damage);
+			GD.Print($"MagicBolt: {ctx.TargetWizard.Name} получает {Damage} урона.");
 			return;
 		}
-		targetWizard.TakeDamage(Damage);
-		GD.Print($"{caster.Name} бьёт {targetWizard.Name} на {Damage}");
+
+		// Иначе — урон по клетке (если там кто-то есть).
+		if (!ctx.InBounds(ctx.TargetCell)) return;
+
+		// Пример: ищем мага на клетке через WorldRoot
+		// Здесь просто логируем, что попали в пустую клетку.
+		GD.Print($"MagicBolt: урон {Damage} в клетку ({ctx.TargetCell.X}, {ctx.TargetCell.Y}).");
 	}
 }

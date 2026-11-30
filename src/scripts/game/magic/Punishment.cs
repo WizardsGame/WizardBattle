@@ -11,6 +11,6 @@ public partial class Punishment : Magic
 	{
 		// Бьёт самого кастера — классическое наказание.
 		ctx.Caster.TakeDamage(Damage);
-		GD.Print($"⚡ Неверное слово! {ctx.Caster.Name} получает {Damage} урона.");
+		GD.Print($" Неверное слово! {ctx.Caster.Name} получает {Damage} урона.");
 	}
 }
