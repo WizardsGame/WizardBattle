@@ -1,6 +1,7 @@
 using System;
-using System.Collections.Generic;
 using Godot;
+using System.Collections.Generic;
+using WizardBattle.Game;
 using WizardBattle.Session;
 
 public partial class LobbySpells : CanvasLayer
@@ -8,14 +9,9 @@ public partial class LobbySpells : CanvasLayer
 	[Export] public string BackScenePath = "res://src/scenes/lobby/lobby.tscn";
 	[Export] public string ContinueScenePath = "res://src/scenes/game/match.tscn";
 	[Export] public PackedScene SpellItemScene { get; set; }
+	[Export] public SpellRegistry Registry { get; set; }
 
-	// TODO: убрать мок, составлять пары по объектам заклинаний из общего реестра реально существующих заклинаний
-	private readonly List<(string Id, string Name)> _availableSpells = new()
-	{
-		("fireball", "Огненный шар"),
-		("ice_arrow", "Ледяная стрела"),
-		("shield", "Щит"),
-	};
+	private List<(string Id, string Name)> _availableSpells = new();
 	private readonly Dictionary<string, string> _selectedSpells = new(StringComparer.Ordinal);
 	private GameSession _session;
 	private Button _continueButton;
@@ -27,6 +23,24 @@ public partial class LobbySpells : CanvasLayer
 		_continueButton = GetNode<Button>("%ContinueButton");
 		_continueButton.Pressed += OnContinueButtonPressed;
 		GetNode<Button>("%BackButton").Pressed += OnBackButtonPressed;
+
+		if (Registry == null)
+		{
+			GD.PrintErr("LobbySpells: Registry не назначен в инспекторе!");
+			UpdateContinueButton();
+			return;
+		}
+
+		Registry.Build();
+		if (Registry.All == null || Registry.All.Count == 0)
+		{
+			GD.PrintErr("LobbySpells: Registry пуст — добавь заклинания в SpellRegistry.Spells!");
+			UpdateContinueButton();
+			return;
+		}
+
+		foreach (var (id, spell) in Registry.All)
+			_availableSpells.Add((id, spell.SpellName));
 
 		var items = GetNode<VBoxContainer>("%SpellItemsVBox");
 		var draft = _session.Draft;
@@ -69,15 +83,25 @@ public partial class LobbySpells : CanvasLayer
 
 	private void OnBackButtonPressed()
 	{
-		if (ChangeScene(BackScenePath))
-			SaveAssignments();
+		SaveAssignments();
+		ChangeScene(BackScenePath);
 	}
 
 	private void OnContinueButtonPressed()
 	{
-		if (_continueButton.Disabled || !ChangeScene(ContinueScenePath)) return;
+		if (_continueButton.Disabled) return;
+
+		GD.Print($"[LobbySpells] _selectedSpells: {_selectedSpells.Count}");
+		foreach (var (s, id) in _selectedSpells)
+			GD.Print($"  \"{s}\" → {id}");
 
 		SaveAssignments();
+
+		GD.Print($"[LobbySpells] после SaveAssignments: Draft.SpellIdBySentence = {_session.Draft?.SpellIdBySentence.Count}");
+		foreach (var (s, id) in _session.Draft?.SpellIdBySentence ?? new())
+			GD.Print($"  \"{s}\" → {id}");
+
+		if (!ChangeScene(ContinueScenePath)) return;
 		_session.StartMatch();
 	}
 

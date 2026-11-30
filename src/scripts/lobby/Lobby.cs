@@ -344,6 +344,7 @@ public partial class Lobby : CanvasLayer
 
 		if (ResourceLoader.Exists(ContinueScenePath))
 		{
+			GD.Print($"Переход на сцену {ContinueScenePath}");
 			GetTree().ChangeSceneToFile(ContinueScenePath);
 		}
 		else
