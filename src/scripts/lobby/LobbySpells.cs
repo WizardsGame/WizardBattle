@@ -83,15 +83,25 @@ public partial class LobbySpells : CanvasLayer
 
 	private void OnBackButtonPressed()
 	{
-		if (ChangeScene(BackScenePath))
-			SaveAssignments();
+		SaveAssignments();
+		ChangeScene(BackScenePath);
 	}
 
 	private void OnContinueButtonPressed()
 	{
-		if (_continueButton.Disabled || !ChangeScene(ContinueScenePath)) return;
+		if (_continueButton.Disabled) return;
+
+		GD.Print($"[LobbySpells] _selectedSpells: {_selectedSpells.Count}");
+		foreach (var (s, id) in _selectedSpells)
+			GD.Print($"  \"{s}\" → {id}");
 
 		SaveAssignments();
+
+		GD.Print($"[LobbySpells] после SaveAssignments: Draft.SpellIdBySentence = {_session.Draft?.SpellIdBySentence.Count}");
+		foreach (var (s, id) in _session.Draft?.SpellIdBySentence ?? new())
+			GD.Print($"  \"{s}\" → {id}");
+
+		if (!ChangeScene(ContinueScenePath)) return;
 		_session.StartMatch();
 	}
 

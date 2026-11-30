@@ -264,8 +264,26 @@ public partial class Match : Node2D
 
 		// Строим заклинания из сессии и раздаём всем магам.
 		var session = GetNode<GameSession>("/root/GameSession");
+		GD.Print($"[Match] Draft is null: {session.Draft == null}");
+		if (session.Draft != null)
+		{
+			GD.Print($"[Match] SpellIdBySentence: {session.Draft.SpellIdBySentence.Count}");
+			foreach (var (s, id) in session.Draft.SpellIdBySentence)
+				GD.Print($"  \"{s}\" → {id}");
+		}
+
 		Registry?.Build();
+		GD.Print($"[Match] Registry is null: {Registry == null}");
+		GD.Print($"[Match] Registry.All count: {Registry?.All?.Count ?? -1}");
+		if (Registry?.All != null)
+			foreach (var (id, spell) in Registry.All)
+				GD.Print($"  registry id: \"{id}\" → {spell.SpellName}");
+
 		var spellbook = session.BuildSpellbook(Registry);
+
+		GD.Print($"Spellbook: {spellbook.Count} записей");
+		foreach (var (sentence, spell) in spellbook)
+			GD.Print($"  \"{sentence}\" → {spell.SpellName}");
 
 		_wizardPlayer.SetSpellbook(spellbook);
 		foreach (var w in _wizards) w.SetSpellbook(spellbook);
