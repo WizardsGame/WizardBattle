@@ -117,20 +117,23 @@ public partial class WizardPlayer : Wizard
 		var path = new List<Vector2I>();
 		if (!_reachableCells.ContainsKey(targetCell)) return path;
 
-		var current = targetCell;
-		while (current != CurPosition)
-		{
-			path.Add(current);
-			if (_cameFrom.TryGetValue(current, out var next))
-			{
-				current = next;
-			}
-			else
-			{
-				break;
-			}
-		}
-		path.Reverse(); // Переворачиваем, чтобы путь шел от старта к цели
-		return path;
-	}
+        var current = targetCell;
+        while (current != CurPosition)
+        {
+            path.Add(current);
+            if (_cameFrom.TryGetValue(current, out var next))
+            {
+                current = next;
+            }
+            else
+            {
+                break;
+            }
+        }
+        path.Reverse(); // Переворачиваем, чтобы путь шел от старта к цели
+        return path;
+    }
+
+    // Проверяет именно последний рассчитанный диапазон, не запуская новый поиск пути.
+    public bool IsCellReachable(Vector2I targetCell) => _reachableCells.ContainsKey(targetCell);
 }

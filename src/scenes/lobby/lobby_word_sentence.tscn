@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://pvk5aah21gdb"]
 
+[ext_resource type="Script" uid="uid://cjbruccks68d" path="res://src/scripts/lobby/LobbyWordSentence.cs" id="1_yfy73"]
+
 [node name="LobbyWordSentence" type="PanelContainer" unique_id=1935263752]
 anchors_preset = 15
 anchor_right = 1.0
@@ -7,6 +9,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 size_flags_horizontal = 3
+script = ExtResource("1_yfy73")
 
 [node name="SentenceMargin" type="MarginContainer" parent="." unique_id=592150265]
 layout_mode = 2
@@ -19,12 +22,15 @@ theme_override_constants/margin_bottom = 5
 layout_mode = 2
 
 [node name="SentenceLabel" type="Label" parent="SentenceMargin/SentenceHBox" unique_id=12681970]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 0
 text = "Это предложение."
+autowrap_mode = 3
 
 [node name="SentenceRemoveButton" type="Button" parent="SentenceMargin/SentenceHBox" unique_id=367799807]
+unique_name_in_owner = true
 layout_mode = 2
 tooltip_text = "Удалить предложение"
 text = "X"
