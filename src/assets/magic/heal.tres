@@ -5,4 +5,5 @@
 [resource]
 script = ExtResource("1_hkety")
 SpellName = "Лечение"
+Type = 0
 metadata/_custom_type_script = "uid://bojnldsaruu86"
