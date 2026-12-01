@@ -57,12 +57,12 @@ public partial class MapView : Node2D
 	public void ShowHighlight(Dictionary<Vector2I, int> reachableCells)
 	{
 		if (Highlight == null) return;
-	    _reachableHighlightCells.Clear();
-        foreach (var pos in reachableCells.Keys)
-	        _reachableHighlightCells.Add(pos);
+		_reachableHighlightCells.Clear();
+		foreach (var pos in reachableCells.Keys)
+			_reachableHighlightCells.Add(pos);
 
-	    RestoreReachableHighlights();
-    }
+		RestoreReachableHighlights();
+	}
 
 	public void ShowPathPreview(IReadOnlyList<Vector2I> path, Vector2I startCell)
 	{
