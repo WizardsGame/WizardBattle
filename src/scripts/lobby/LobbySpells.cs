@@ -6,7 +6,7 @@ using WizardBattle.Session;
 public partial class LobbySpells : CanvasLayer
 {
 	[Export] public string BackScenePath = "res://src/scenes/lobby/lobby.tscn";
-	[Export] public string ContinueScenePath = "res://src/scenes/game/match.tscn";
+	[Export] public string ContinueScenePath = "res://src/scenes/lobby/lobby_waiting.tscn";
 	[Export] public PackedScene SpellItemScene { get; set; }
 
 	// TODO: убрать мок, составлять пары по объектам заклинаний из общего реестра реально существующих заклинаний
@@ -78,7 +78,6 @@ public partial class LobbySpells : CanvasLayer
 		if (_continueButton.Disabled || !ChangeScene(ContinueScenePath)) return;
 
 		SaveAssignments();
-		_session.StartMatch();
 	}
 
 	private void SaveAssignments()
