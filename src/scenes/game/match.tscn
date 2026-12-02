@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://b3rbvxa8pa6v2" path="res://src/scripts/game/Match.cs" id="4_match"]
 [ext_resource type="PackedScene" uid="uid://5k5l45s2l75e" path="res://src/scenes/player/wizardPlayer.tscn" id="6_d3hki"]
 [ext_resource type="Texture2D" uid="uid://ektkdia8d7k8" path="res://src/assets/highlinght/atlases/choose.png" id="6_iwhwh"]
+[ext_resource type="PackedScene" uid="uid://dd77h7osixnc4" path="res://src/scenes/game/hud/match_left_panel.tscn" id="7_iwhwh"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_khimi"]
 resource_name = "choose"
@@ -37,6 +38,7 @@ script = ExtResource("4_match")
 World = NodePath("World")
 
 [node name="World" type="Node2D" parent="." unique_id=1162102265 node_paths=PackedStringArray("Ground", "Obstacles", "Highlight")]
+position = Vector2(92, 0)
 script = ExtResource("1_vklj7")
 Ground = NodePath("Ground")
 Obstacles = NodePath("Obstacles")
@@ -70,21 +72,8 @@ tile_set = SubResource("TileSet_h8qtk")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=172260040]
 
-[node name="TurnLabel" type="Label" parent="HUD" unique_id=1020525848]
-anchors_preset = -1
-anchor_right = 1.0
-anchor_bottom = 1.0120001
-offset_left = 1056.0
-offset_top = 24.0
-offset_right = -24.0
-offset_bottom = -591.77606
-
-[node name="SpellButton" type="Button" parent="HUD" unique_id=1915864536]
-anchors_preset = -1
-offset_left = 16.0
-offset_top = 544.0
-offset_right = 200.0
-offset_bottom = 616.0
+[node name="LeftPanel" parent="HUD" unique_id=619976736 instance=ExtResource("7_iwhwh")]
+offset_right = -951.0
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1625554576]
 position = Vector2(576, 320)
