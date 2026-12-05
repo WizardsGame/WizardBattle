@@ -24,7 +24,7 @@ public partial class MatchLeftPanel : PanelContainer
         GetNode<Button>("%MovementButton").Pressed += () => MovementRequested?.Invoke();
         GetNode<Button>("%SpellButton").Pressed += () => SpellRequested?.Invoke();
 
-        for (int i = 1; i <= 10; i++)
+        for (int i = 1; i <= 20; i++)
             AddWord($"слово{i}");
     }
 
