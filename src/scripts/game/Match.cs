@@ -40,6 +40,10 @@ public partial class Match : Node2D
     private WizardPlayer _wizardPlayer; // сам игрок (singleton)
     private List<Wizard> _wizards = new(); // другие игроки
     private WizardPlayer _selectedWizard;
+    private HSplitContainer _arenaSplit;
+    private Camera2D _arenaCamera;
+    private Vector2 _lastViewportSize = new(-1, -1);
+    private float _lastPanelWidth = -1;
 
     //-------------------------------------------------------------
 
@@ -47,6 +51,9 @@ public partial class Match : Node2D
     {
         try
         {
+            _arenaSplit = GetNode<HSplitContainer>("%ArenaSplit");
+            _arenaCamera = GetNode<Camera2D>("%ArenaCamera");
+
             if (ArenaPaths is null || ArenaPaths.Length == 0)
                 throw new InvalidOperationException("Список ArenaPaths пуст.");
 
@@ -65,6 +72,31 @@ public partial class Match : Node2D
         catch (Exception exception)
         {
             GD.PushError($"Не удалось запустить арену: {exception}");
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (World == null || _arenaSplit == null)
+            return;
+
+        Vector2 viewportSize = GetViewportRect().Size;
+        float panelWidth = _arenaSplit.GetChildCount() > 0
+            ? ((Control)_arenaSplit.GetChild(0)).Size.X
+            : 0;
+
+        if (viewportSize == _lastViewportSize && Mathf.IsEqualApprox(panelWidth, _lastPanelWidth))
+            return;
+
+        _lastViewportSize = viewportSize;
+        _lastPanelWidth = panelWidth;
+
+        World.Position = new Vector2(panelWidth, 0);
+        if (_arenaCamera != null)
+        {
+            _arenaCamera.Position = new Vector2(
+                viewportSize.X / 2 - panelWidth,
+                viewportSize.Y / 2);
         }
     }
 
@@ -109,8 +141,7 @@ public partial class Match : Node2D
         Vector2 localPos = World.Ground.ToLocal(GetGlobalMousePosition());
         cell = World.Ground.LocalToMap(localPos);
 
-        return cell.X >= 0 && cell.Y >= 0 &&
-               cell.X < CurrentMap.Width && cell.Y < CurrentMap.Height;
+        return CurrentMap.IsWithinBoundary(cell);
     }
 
     private void HandleLeftMouseClick(Vector2I clickedCell)
@@ -217,7 +248,7 @@ public partial class Match : Node2D
         _wizardPlayer.PlaceOnCell(new Vector2I(1, 1), World.Ground);
 
         // В цикле собираем ТОЛЬКО остальных игроков
-        var wizardsParent = GetNodeOrNull<Node>("World/Wizards");
+        var wizardsParent = GetNodeOrNull<Node>("%Wizards");
         if (wizardsParent == null) return;
 
         _wizards.Clear();

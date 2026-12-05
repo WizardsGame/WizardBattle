@@ -35,10 +35,10 @@ sources/0 = SubResource("TileSetAtlasSource_khimi")
 
 [node name="Match" type="Node2D" unique_id=1689643679 node_paths=PackedStringArray("World")]
 script = ExtResource("4_match")
-World = NodePath("World")
+World = NodePath("%World")
 
 [node name="World" type="Node2D" parent="." unique_id=1162102265 node_paths=PackedStringArray("Ground", "Obstacles", "Highlight")]
-position = Vector2(92, 0)
+unique_name_in_owner = true
 script = ExtResource("1_vklj7")
 Ground = NodePath("Ground")
 Obstacles = NodePath("Obstacles")
@@ -56,6 +56,7 @@ tile_set = ExtResource("2_dmjg0")
 [node name="Pickups" type="Node2D" parent="World" unique_id=558650903]
 
 [node name="Wizards" type="Node2D" parent="World" unique_id=196619447]
+unique_name_in_owner = true
 
 [node name="WizardPlayer" parent="World/Wizards" unique_id=55087306 instance=ExtResource("6_d3hki")]
 
@@ -72,8 +73,36 @@ tile_set = SubResource("TileSet_h8qtk")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=172260040]
 
-[node name="LeftPanel" parent="HUD" unique_id=619976736 instance=ExtResource("7_iwhwh")]
-offset_right = -951.0
+[node name="ScreenLayout" type="Control" parent="HUD"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Camera2D" type="Camera2D" parent="." unique_id=1625554576]
-position = Vector2(576, 320)
+[node name="ArenaSplit" type="HSplitContainer" parent="HUD/ScreenLayout"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+
+[node name="LeftPanel" parent="HUD/ScreenLayout/ArenaSplit" instance=ExtResource("7_iwhwh")]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.28
+
+[node name="WorldArea" type="Control" parent="HUD/ScreenLayout/ArenaSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.72
+mouse_filter = 2
+
+[node name="ArenaCamera" type="Camera2D" parent="World" unique_id=1625554576]
+unique_name_in_owner = true

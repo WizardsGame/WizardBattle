@@ -1,20 +1,11 @@
 [gd_scene format=3 uid="uid://dd77h7osixnc4"]
 
-[node name="LeftPanel" type="Control" unique_id=619976736]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="LeftPanel" type="PanelContainer" unique_id=619976736]
+custom_minimum_size = Vector2(220, 0)
+mouse_filter = 0
 
 [node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1067684713]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+layout_mode = 2
 
 [node name="MovementButton" type="Button" parent="VBoxContainer" unique_id=1495927231]
 layout_mode = 2

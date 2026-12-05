@@ -57,12 +57,12 @@ public partial class MapView : Node2D
 	public void ShowHighlight(Dictionary<Vector2I, int> reachableCells)
 	{
 		if (Highlight == null) return;
-	    _reachableHighlightCells.Clear();
-        foreach (var pos in reachableCells.Keys)
-	        _reachableHighlightCells.Add(pos);
+		_reachableHighlightCells.Clear();
+		foreach (var pos in reachableCells.Keys)
+			_reachableHighlightCells.Add(pos);
 
-	    RestoreReachableHighlights();
-    }
+		RestoreReachableHighlights();
+	}
 
 	public void ShowPathPreview(IReadOnlyList<Vector2I> path, Vector2I startCell)
 	{
@@ -71,13 +71,18 @@ public partial class MapView : Node2D
 		RestoreReachableHighlights();
 		for (int i = 0; i < path.Count; i++)
 		{
-			// На промежуточных клетках стрелка указывает на следующую клетку.
-			// На последней — в сторону, откуда маг пришёл; для пути из одной клетки
-			// источником направления служит стартовая позиция мага.
-			Vector2I previousCell = i == 0 ? startCell : path[i - 1];
-			Vector2I direction = i < path.Count - 1
-				? path[i + 1] - path[i]
-				: path[i] - previousCell;
+			// На промежуточных клетках стрелка указывает на следующую клетку
+			// На последней — жирная выделение
+			// источником направления служит стартовая позиция мага
+			if (i == path.Count - 1)
+			{
+				// Укажите координаты тайла с рамкой в вашем атласе.
+				Highlight.SetCell(path[i], sourceId: 0, atlasCoords: new Vector2I(1, 0));
+				continue;
+			}
+
+			Vector2I direction = path[i + 1] - path[i];
+
 
 			Vector2I arrowAtlasCoords = direction switch
 			{
