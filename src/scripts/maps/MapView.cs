@@ -7,6 +7,10 @@ namespace WizardBattle.Maps;
 public partial class MapView : Node2D
 {
 	private readonly HashSet<Vector2I> _reachableHighlightCells = new();
+	private MapData _currentMap;
+
+	public event Action<Vector2I, MouseButton> CellClicked;
+	public event Action<Vector2I, bool> CellHovered;
 
 	[Export]
 	public TileMapLayer Ground { get; set; }
@@ -22,6 +26,8 @@ public partial class MapView : Node2D
 		ArgumentNullException.ThrowIfNull(map);
 		if (Ground.TileSet is null || Obstacles.TileSet is null)
 			throw new InvalidOperationException("У слоёв Ground и Obstacles должны быть назначены TileSet.");
+
+		_currentMap = map;
 
 		Ground.Clear();
 		Obstacles.Clear();
@@ -52,6 +58,29 @@ public partial class MapView : Node2D
 				}
 			}
 		}
+	}
+
+	public override void _UnhandledInput(InputEvent @event)
+	{
+		if (_currentMap == null || Ground == null)
+			return;
+
+		if (@event is InputEventMouseMotion)
+		{
+			Vector2I hoveredCell = Ground.LocalToMap(Ground.GetLocalMousePosition());
+			CellHovered?.Invoke(hoveredCell, _currentMap.IsWithinBoundary(hoveredCell));
+			return;
+		}
+
+		if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
+			(mouseButton.ButtonIndex != MouseButton.Left && mouseButton.ButtonIndex != MouseButton.Right))
+		{
+			return;
+		}
+
+		Vector2I clickedCell = Ground.LocalToMap(Ground.GetLocalMousePosition());
+		if (_currentMap.IsWithinBoundary(clickedCell))
+			CellClicked?.Invoke(clickedCell, mouseButton.ButtonIndex);
 	}
 
 	public void ShowHighlight(Dictionary<Vector2I, int> reachableCells)

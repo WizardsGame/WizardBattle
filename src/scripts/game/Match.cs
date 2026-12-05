@@ -40,10 +40,10 @@ public partial class Match : Node2D
     private WizardPlayer _wizardPlayer; // сам игрок (singleton)
     private List<Wizard> _wizards = new(); // другие игроки
     private WizardPlayer _selectedWizard;
-    private HSplitContainer _arenaSplit;
+    private SubViewportContainer _worldViewportContainer;
+    private SubViewport _worldViewport;
     private Camera2D _arenaCamera;
-    private Vector2 _lastViewportSize = new(-1, -1);
-    private float _lastPanelWidth = -1;
+    private Vector2 _lastArenaViewportSize = Vector2.Zero;
 
     //-------------------------------------------------------------
 
@@ -51,8 +51,11 @@ public partial class Match : Node2D
     {
         try
         {
-            _arenaSplit = GetNode<HSplitContainer>("%ArenaSplit");
+            _worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
+            _worldViewport = GetNode<SubViewport>("%WorldViewport");
             _arenaCamera = GetNode<Camera2D>("%ArenaCamera");
+            World.CellClicked += OnWorldCellClicked;
+            World.CellHovered += OnWorldCellHovered;
 
             if (ArenaPaths is null || ArenaPaths.Length == 0)
                 throw new InvalidOperationException("Список ArenaPaths пуст.");
@@ -67,7 +70,6 @@ public partial class Match : Node2D
             GD.Print($"Арена: {CurrentMap.Id} ({CurrentMap.Width} x {CurrentMap.Height}), индекс {index}.");
 
             LoadWizards();
-
         }
         catch (Exception exception)
         {
@@ -77,71 +79,72 @@ public partial class Match : Node2D
 
     public override void _Process(double delta)
     {
-        if (World == null || _arenaSplit == null)
+        if (_worldViewport == null || _arenaCamera == null || CurrentMap == null)
             return;
 
-        Vector2 viewportSize = GetViewportRect().Size;
-        float panelWidth = _arenaSplit.GetChildCount() > 0
-            ? ((Control)_arenaSplit.GetChild(0)).Size.X
-            : 0;
-
-        if (viewportSize == _lastViewportSize && Mathf.IsEqualApprox(panelWidth, _lastPanelWidth))
+        Vector2 viewportSize = _worldViewport.Size;
+        if (viewportSize == _lastArenaViewportSize || viewportSize == Vector2.Zero)
             return;
 
-        _lastViewportSize = viewportSize;
-        _lastPanelWidth = panelWidth;
-
-        World.Position = new Vector2(panelWidth, 0);
-        if (_arenaCamera != null)
-        {
-            _arenaCamera.Position = new Vector2(
-                viewportSize.X / 2 - panelWidth,
-                viewportSize.Y / 2);
-        }
+        _lastArenaViewportSize = viewportSize;
+        FitArenaCamera(viewportSize);
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    private void FitArenaCamera(Vector2 viewportSize)
     {
-        if (CurrentMap == null || World?.Ground == null)
-        {
-            return;
-        }
+        Vector2I tileSize = World.Ground.TileSet.TileSize;
+        Vector2 mapSize = new(CurrentMap.Width * tileSize.X, CurrentMap.Height * tileSize.Y);
+        Vector2 mapCenter = new(mapSize.X / 2f, mapSize.Y / 2f);
 
-        // Пока выбран маг, обновляем маршрут при наведении на клетку.
-        if (@event is InputEventMouseMotion && _inputMode == InputMode.WizardPlayerSelected)
-        {
-            if (TryGetCellUnderMouse(out var hoveredCell))
-                UpdatePathPreview(hoveredCell);
-            else
-                World.ClearPathPreview();
+        _arenaCamera.Position = World.ToLocal(World.Ground.ToGlobal(mapCenter));
 
-            return;
-        }
-
-        if (@event is InputEventMouseButton mouseButton && mouseButton.Pressed)
-        {
-            if (!TryGetCellUnderMouse(out var clickedCell)) return;
-
-            GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
-
-            if (mouseButton.ButtonIndex == MouseButton.Left)
-            {
-                HandleLeftMouseClick(clickedCell);
-            }
-
-            else if (mouseButton.ButtonIndex == MouseButton.Right)
-            {
-                HandleRightMouseClick(clickedCell);
-            }
-        }
+        float fitZoom = Mathf.Min(viewportSize.X / mapSize.X, viewportSize.Y / mapSize.Y) * 0.9f;
+        _arenaCamera.Zoom = Vector2.One * fitZoom;
     }
 
-    private bool TryGetCellUnderMouse(out Vector2I cell)
+    private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
     {
-        Vector2 localPos = World.Ground.ToLocal(GetGlobalMousePosition());
-        cell = World.Ground.LocalToMap(localPos);
+        if (_inputMode != InputMode.WizardPlayerSelected)
+            return;
 
-        return CurrentMap.IsWithinBoundary(cell);
+        if (isWithinMap)
+            UpdatePathPreview(hoveredCell);
+        else
+            World.ClearPathPreview();
+    }
+
+    private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
+    {
+        if (CurrentMap == null)
+            return;
+
+        GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
+
+        if (button == MouseButton.Left)
+        {
+            HandleLeftMouseClick(clickedCell);
+        }
+        else if (button == MouseButton.Right)
+            HandleRightMouseClick(clickedCell);
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
+            mouseButton.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown) ||
+            _worldViewportContainer == null ||
+            !_worldViewportContainer.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
+        {
+            return;
+        }
+
+        var playerCamera = _wizardPlayer?.GetNodeOrNull<Camera2D>("%PlayerCamera");
+        if (playerCamera == null)
+            return;
+
+        float zoomFactor = mouseButton.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f;
+        float zoom = Mathf.Clamp(playerCamera.Zoom.X * zoomFactor, 0.5f, 4f);
+        playerCamera.Zoom = new Vector2(zoom, zoom);
     }
 
     private void HandleLeftMouseClick(Vector2I clickedCell)
