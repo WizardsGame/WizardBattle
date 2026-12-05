@@ -1,16 +1,104 @@
 [gd_scene format=3 uid="uid://dd77h7osixnc4"]
 
+[ext_resource type="Script" path="res://src/scripts/game/MatchLeftPanel.cs" id="1_panel"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_fill"]
+bg_color = Color(0.18, 0.72, 0.24, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_inventory"]
+bg_color = Color(0.82, 0.82, 0.82, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_action_button"]
+bg_color = Color(0.88, 0.88, 0.88, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_action_button_hover"]
+bg_color = Color(0.94, 0.94, 0.94, 1)
+
 [node name="LeftPanel" type="PanelContainer" unique_id=619976736]
 custom_minimum_size = Vector2(220, 0)
 mouse_filter = 0
+script = ExtResource("1_panel")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1067684713]
+[node name="PanelMargin" type="MarginContainer" parent="." unique_id=780505438]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="PanelLayout" type="VBoxContainer" parent="PanelMargin" unique_id=780505439]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HealthCenter" type="CenterContainer" parent="PanelMargin/PanelLayout" unique_id=780505440]
 layout_mode = 2
 
-[node name="MovementButton" type="Button" parent="VBoxContainer" unique_id=1495927231]
+[node name="HealthDisplay" type="Control" parent="PanelMargin/PanelLayout/HealthCenter" unique_id=780505441]
+custom_minimum_size = Vector2(180, 22)
+layout_mode = 2
+
+[node name="HealthBar" type="ProgressBar" parent="PanelMargin/PanelLayout/HealthCenter/HealthDisplay"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+max_value = 100.0
+value = 100.0
+show_percentage = false
+theme_override_styles/fill = SubResource("StyleBoxFlat_health_fill")
+
+[node name="HealthText" type="Label" parent="PanelMargin/PanelLayout/HealthCenter/HealthDisplay"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "100/100"
+
+[node name="InventoryScroll" type="ScrollContainer" parent="PanelMargin/PanelLayout" unique_id=780505442]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_inventory")
+
+[node name="InventoryList" type="VBoxContainer" parent="PanelMargin/PanelLayout/InventoryScroll" unique_id=780505443]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="ActionButtons" type="VBoxContainer" parent="PanelMargin/PanelLayout" unique_id=780505444]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="MovementCenter" type="CenterContainer" parent="PanelMargin/PanelLayout/ActionButtons" unique_id=780505445]
+layout_mode = 2
+
+[node name="MovementButton" type="Button" parent="PanelMargin/PanelLayout/ActionButtons/MovementCenter" unique_id=1495927231]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 text = "Движение"
+theme_override_styles/normal = SubResource("StyleBoxFlat_action_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_action_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_action_button")
 
-[node name="SpellButton" type="Button" parent="VBoxContainer" unique_id=16546635]
+[node name="SpellCenter" type="CenterContainer" parent="PanelMargin/PanelLayout/ActionButtons" unique_id=780505446]
+layout_mode = 2
+
+[node name="SpellButton" type="Button" parent="PanelMargin/PanelLayout/ActionButtons/SpellCenter" unique_id=16546635]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 text = "Заклинание"
+theme_override_styles/normal = SubResource("StyleBoxFlat_action_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_action_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_action_button")

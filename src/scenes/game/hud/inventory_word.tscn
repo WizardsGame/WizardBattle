@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scripts/game/InventoryWord.cs" id="1_word"]
+
+[node name="InventoryWord" type="Button"]
+custom_minimum_size = Vector2(0, 40)
+size_flags_horizontal = 3
+text = "Слово"
+script = ExtResource("1_word")
