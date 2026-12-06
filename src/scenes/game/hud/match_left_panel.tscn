@@ -1,9 +1,12 @@
 [gd_scene format=3 uid="uid://dd77h7osixnc4"]
 
 [ext_resource type="Script" uid="uid://5n8kc2g4bg8n" path="res://src/scripts/game/MatchLeftPanel.cs" id="1_panel"]
+[ext_resource type="PackedScene" uid="uid://h58o5xi44v3s" path="res://src/scenes/game/hud/inventory_word.tscn" id="2_ld61r"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_fill"]
 bg_color = Color(0.18, 0.72, 0.24, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ayvgp"]
 
 [node name="LeftPanel" type="PanelContainer" unique_id=619976736]
 custom_minimum_size = Vector2(220, 0)
@@ -13,13 +16,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_panel")
+_inventoryWordScene = ExtResource("2_ld61r")
 
 [node name="PanelMargin" type="MarginContainer" parent="." unique_id=780505438]
 layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
 
 [node name="PanelLayout" type="VBoxContainer" parent="PanelMargin" unique_id=780505439]
 layout_mode = 2
@@ -41,6 +45,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/fill = SubResource("StyleBoxFlat_health_fill")
+step = 1.0
 value = 100.0
 show_percentage = false
 
@@ -60,12 +65,19 @@ vertical_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_ayvgp")
 
-[node name="InventoryList" type="VBoxContainer" parent="PanelMargin/PanelLayout/InventoryScroll" unique_id=780505443]
+[node name="MarginContainer" type="MarginContainer" parent="PanelMargin/PanelLayout/InventoryScroll" unique_id=758285652]
+layout_mode = 2
+theme_override_constants/margin_left = 100
+theme_override_constants/margin_right = 100
+
+[node name="InventoryList" type="VBoxContainer" parent="PanelMargin/PanelLayout/InventoryScroll/MarginContainer" unique_id=780505443]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+size_flags_vertical = 3
+theme_override_constants/separation = 12
 
 [node name="ActionButtons" type="VBoxContainer" parent="PanelMargin/PanelLayout" unique_id=780505444]
 layout_mode = 2

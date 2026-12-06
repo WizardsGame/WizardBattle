@@ -5,10 +5,11 @@ namespace WizardBattle.Game;
 
 public partial class MatchLeftPanel : PanelContainer
 {
-    private PackedScene _inventoryWordScene;
+    [Export] private PackedScene _inventoryWordScene;
     private VBoxContainer _inventoryList;
     private ProgressBar _healthBar;
     private Label _healthText;
+    private ButtonGroup _inventoryButtonGroup = new();
 
     public event Action<string> InventoryWordSelected;
     public event Action MovementRequested;
@@ -16,7 +17,7 @@ public partial class MatchLeftPanel : PanelContainer
 
     public override void _Ready()
     {
-        _inventoryWordScene = GD.Load<PackedScene>("res://src/scenes/game/hud/inventory_word.tscn");
+        _inventoryButtonGroup.AllowUnpress = false;
         _inventoryList = GetNode<VBoxContainer>("%InventoryList");
         _healthBar = GetNode<ProgressBar>("%HealthBar");
         _healthText = GetNode<Label>("%HealthText");
@@ -39,6 +40,8 @@ public partial class MatchLeftPanel : PanelContainer
     {
         var inventoryWord = _inventoryWordScene.Instantiate<InventoryWord>();
         inventoryWord.SetWord(word);
+        inventoryWord.ToggleMode = true;
+        inventoryWord.ButtonGroup = _inventoryButtonGroup;
         inventoryWord.WordPressed += OnInventoryWordPressed;
         _inventoryList.AddChild(inventoryWord);
         return inventoryWord;
@@ -46,12 +49,15 @@ public partial class MatchLeftPanel : PanelContainer
 
     public void ClearInventory()
     {
+        _inventoryButtonGroup = new ButtonGroup();
+        _inventoryButtonGroup.AllowUnpress = false;
         foreach (Node child in _inventoryList.GetChildren())
             child.QueueFree();
     }
 
     private void OnInventoryWordPressed(string word)
     {
+        GD.Print($"выбрано слово {word}");
         InventoryWordSelected?.Invoke(word);
     }
 }
