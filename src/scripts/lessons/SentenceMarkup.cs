@@ -4,7 +4,7 @@ namespace WizardBattle.Lessons;
 
 public static class SentenceMarkup
 {
-    // Проверяет эталон преподавателя.
+    // Проверяет эталон, заданный хостом.
     public static bool TryValidate(string sentence, out string error)
     {
         if (string.IsNullOrWhiteSpace(sentence))
