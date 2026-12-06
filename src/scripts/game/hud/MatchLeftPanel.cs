@@ -9,11 +9,11 @@ public partial class MatchLeftPanel : PanelContainer
     private VBoxContainer _inventoryList;
     private ProgressBar _healthBar;
     private Label _healthText;
+    private ModalLayer _modalLayer;
     private ButtonGroup _inventoryButtonGroup = new();
 
     public event Action<string> InventoryWordSelected;
     public event Action MovementRequested;
-    public event Action SpellRequested;
 
     public override void _Ready()
     {
@@ -21,9 +21,10 @@ public partial class MatchLeftPanel : PanelContainer
         _inventoryList = GetNode<VBoxContainer>("%InventoryList");
         _healthBar = GetNode<ProgressBar>("%HealthBar");
         _healthText = GetNode<Label>("%HealthText");
+        _modalLayer = GetNode<ModalLayer>("../../../ModalLayer");
 
         GetNode<Button>("%MovementButton").Pressed += () => MovementRequested?.Invoke();
-        GetNode<Button>("%SpellButton").Pressed += () => SpellRequested?.Invoke();
+        GetNode<Button>("%SpellButton").Pressed += () => _modalLayer.Visible = true;
 
         for (int i = 1; i <= 20; i++)
             AddWord($"слово{i}");

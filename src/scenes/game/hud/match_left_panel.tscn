@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dd77h7osixnc4"]
 
-[ext_resource type="Script" uid="uid://5n8kc2g4bg8n" path="res://src/scripts/game/MatchLeftPanel.cs" id="1_panel"]
+[ext_resource type="Script" uid="uid://5n8kc2g4bg8n" path="res://src/scripts/game/hud/MatchLeftPanel.cs" id="1_panel"]
 [ext_resource type="PackedScene" uid="uid://h58o5xi44v3s" path="res://src/scenes/game/hud/inventory_word.tscn" id="2_ld61r"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_fill"]
@@ -10,7 +10,6 @@ bg_color = Color(0.18, 0.72, 0.24, 1)
 
 [node name="LeftPanel" type="PanelContainer" unique_id=619976736]
 custom_minimum_size = Vector2(220, 0)
-anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2

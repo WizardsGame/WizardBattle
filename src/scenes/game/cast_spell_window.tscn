@@ -1,0 +1,35 @@
+[gd_scene format=3 uid="uid://wptaq3kxu35w"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal"]
+bg_color = Color(0.35, 0.35, 0.35, 1)
+
+[node name="CastSpellWindow" type="PanelContainer" unique_id=904428136]
+custom_minimum_size = Vector2(360, 180)
+theme_override_styles/panel = SubResource("StyleBoxFlat_modal")
+
+[node name="ContentMargin" type="MarginContainer" parent="." unique_id=616049772]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="Content" type="VBoxContainer" parent="ContentMargin" unique_id=107743289]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModalHeader" type="HBoxContainer" parent="ContentMargin/Content" unique_id=416160459]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="ContentMargin/Content/ModalHeader" unique_id=597002020]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Заклинание"
+vertical_alignment = 1
+
+[node name="CloseButton" type="Button" parent="ContentMargin/Content/ModalHeader" unique_id=1251927538]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Закрыть"

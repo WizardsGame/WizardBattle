@@ -7,6 +7,10 @@
 [ext_resource type="PackedScene" uid="uid://5k5l45s2l75e" path="res://src/scenes/player/wizardPlayer.tscn" id="6_d3hki"]
 [ext_resource type="Texture2D" uid="uid://ektkdia8d7k8" path="res://src/assets/highlinght/atlases/choose.png" id="6_iwhwh"]
 [ext_resource type="PackedScene" uid="uid://dd77h7osixnc4" path="res://src/scenes/game/hud/match_left_panel.tscn" id="7_iwhwh"]
+[ext_resource type="PackedScene" uid="uid://wptaq3kxu35w" path="res://src/scenes/game/cast_spell_window.tscn" id="8_khimi"]
+[ext_resource type="Shader" uid="uid://bx2ckxp0x1bbh" path="res://src/assets/shaders/blur.gdshader" id="8_picav"]
+[ext_resource type="Script" uid="uid://bctjx2a1nnypt" path="res://src/scripts/game/ModalLayer.cs" id="8_wv4kg"]
+[ext_resource type="Script" uid="uid://b725jcpex5miq" path="res://src/scripts/game/CastSpellWindow.cs" id="11_bfoeh"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_khimi"]
 resource_name = "choose"
@@ -32,6 +36,12 @@ texture_region_size = Vector2i(32, 32)
 [sub_resource type="TileSet" id="TileSet_h8qtk"]
 tile_size = Vector2i(32, 32)
 sources/0 = SubResource("TileSetAtlasSource_khimi")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_picav"]
+shader = ExtResource("8_picav")
+shader_parameter/blur_radius = 19.0000009025
+shader_parameter/lod_level = 2.5
+shader_parameter/tint_color = Color(0, 0, 0, 0.35)
 
 [node name="Match" type="Node2D" unique_id=1689643679 node_paths=PackedStringArray("World")]
 script = ExtResource("4_match")
@@ -118,6 +128,45 @@ unique_name_in_owner = true
 position = Vector2(400, 320)
 enabled = false
 zoom = Vector2(0.75, 0.75)
+
+[node name="ModalLayer" type="Control" parent="HUD" unique_id=1253841378 node_paths=PackedStringArray("_castSpellWindow")]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_wv4kg")
+_castSpellWindow = NodePath("CenterContainer/CastSpellWindow")
+
+[node name="BlurBackBuffer" type="BackBufferCopy" parent="HUD/ModalLayer" unique_id=1351053811]
+copy_mode = 2
+
+[node name="BlurOverlay" type="ColorRect" parent="HUD/ModalLayer" unique_id=1146359515]
+material = SubResource("ShaderMaterial_picav")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterContainer" type="CenterContainer" parent="HUD/ModalLayer" unique_id=1570536198]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_default_cursor_shape = 8
+
+[node name="CastSpellWindow" parent="HUD/ModalLayer/CenterContainer" unique_id=904428136 instance=ExtResource("8_khimi")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 0)
+layout_mode = 2
+script = ExtResource("11_bfoeh")
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=269317906]
 
