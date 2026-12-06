@@ -15,3 +15,8 @@ offset_right = 40.0
 offset_bottom = 23.0
 
 [node name="SelectionIndicator" type="Sprite2D" parent="." unique_id=1620565146]
+
+[node name="PlayerCamera" type="Camera2D" parent="." unique_id=482134670]
+unique_name_in_owner = true
+enabled = true
+zoom = Vector2(2, 2)

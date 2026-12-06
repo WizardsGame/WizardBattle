@@ -7,6 +7,10 @@ namespace WizardBattle.Maps;
 public partial class MapView : Node2D
 {
 	private readonly HashSet<Vector2I> _reachableHighlightCells = new();
+	private MapData _currentMap;
+
+	public event Action<Vector2I, MouseButton> CellClicked;
+	public event Action<Vector2I, bool> CellHovered;
 
 	[Export]
 	public TileMapLayer Ground { get; set; }
@@ -22,6 +26,8 @@ public partial class MapView : Node2D
 		ArgumentNullException.ThrowIfNull(map);
 		if (Ground.TileSet is null || Obstacles.TileSet is null)
 			throw new InvalidOperationException("У слоёв Ground и Obstacles должны быть назначены TileSet.");
+
+		_currentMap = map;
 
 		Ground.Clear();
 		Obstacles.Clear();
@@ -54,6 +60,29 @@ public partial class MapView : Node2D
 		}
 	}
 
+	public override void _UnhandledInput(InputEvent @event)
+	{
+		if (_currentMap == null || Ground == null)
+			return;
+
+		if (@event is InputEventMouseMotion)
+		{
+			Vector2I hoveredCell = Ground.LocalToMap(Ground.GetLocalMousePosition());
+			CellHovered?.Invoke(hoveredCell, _currentMap.IsWithinBoundary(hoveredCell));
+			return;
+		}
+
+		if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
+			(mouseButton.ButtonIndex != MouseButton.Left && mouseButton.ButtonIndex != MouseButton.Right))
+		{
+			return;
+		}
+
+		Vector2I clickedCell = Ground.LocalToMap(Ground.GetLocalMousePosition());
+		if (_currentMap.IsWithinBoundary(clickedCell))
+			CellClicked?.Invoke(clickedCell, mouseButton.ButtonIndex);
+	}
+
 	public void ShowHighlight(Dictionary<Vector2I, int> reachableCells)
 	{
 		if (Highlight == null) return;
@@ -71,13 +100,18 @@ public partial class MapView : Node2D
 		RestoreReachableHighlights();
 		for (int i = 0; i < path.Count; i++)
 		{
-			// На промежуточных клетках стрелка указывает на следующую клетку.
-			// На последней — в сторону, откуда маг пришёл; для пути из одной клетки
-			// источником направления служит стартовая позиция мага.
-			Vector2I previousCell = i == 0 ? startCell : path[i - 1];
-			Vector2I direction = i < path.Count - 1
-				? path[i + 1] - path[i]
-				: path[i] - previousCell;
+			// На промежуточных клетках стрелка указывает на следующую клетку
+			// На последней — жирная выделение
+			// источником направления служит стартовая позиция мага
+			if (i == path.Count - 1)
+			{
+				// Укажите координаты тайла с рамкой в вашем атласе.
+				Highlight.SetCell(path[i], sourceId: 0, atlasCoords: new Vector2I(1, 0));
+				continue;
+			}
+
+			Vector2I direction = path[i + 1] - path[i];
+
 
 			Vector2I arrowAtlasCoords = direction switch
 			{
