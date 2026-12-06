@@ -67,12 +67,15 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_ayvgp")
 
-[node name="MarginContainer" type="MarginContainer" parent="PanelMargin/PanelLayout/InventoryScroll" unique_id=758285652]
+[node name="InventoryContainer" type="MarginContainer" parent="PanelMargin/PanelLayout/InventoryScroll" unique_id=758285652]
+propagate_maximum_size = false
 layout_mode = 2
-theme_override_constants/margin_left = 100
-theme_override_constants/margin_right = 100
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_right = 10
 
-[node name="InventoryList" type="VBoxContainer" parent="PanelMargin/PanelLayout/InventoryScroll/MarginContainer" unique_id=780505443]
+[node name="InventoryList" type="VBoxContainer" parent="PanelMargin/PanelLayout/InventoryScroll/InventoryContainer" unique_id=780505443]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
