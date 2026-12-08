@@ -48,12 +48,14 @@ public partial class LobbyWaiting : CanvasLayer
         }
 
         _session.PlayersChanged += RenderPlayers;
+        if (!_session.IsHost) _network.HostDisconnected += OnHostDisconnected;
         RenderPlayers();
     }
 
     public override void _ExitTree()
     {
         if (_session != null) _session.PlayersChanged -= RenderPlayers;
+        _network.HostDisconnected -= OnHostDisconnected;
         if (_hostStatus != null) _network.StopHosting();
     }
 
@@ -107,8 +109,13 @@ public partial class LobbyWaiting : CanvasLayer
     private void ReturnToMainMenu()
     {
         if (ChangeScene(MainMenuScenePath))
+        {
+            _network.DisconnectClient();
             _session.EndSession();
+        }
     }
+
+    private void OnHostDisconnected() => ChangeScene(MainMenuScenePath);
 
     private bool ChangeScene(string path)
     {
