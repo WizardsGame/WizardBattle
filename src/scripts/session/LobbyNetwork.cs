@@ -21,6 +21,7 @@ public partial class LobbyNetwork : Node
     private string _pendingName;
 
     public bool IsJoining => _pendingName != null;
+    public bool HasHostDisconnectNotice { get; private set; }
     public event Action JoinAccepted;
     public event Action<string> JoinFailed;
     public event Action HostDisconnected;
@@ -36,7 +37,8 @@ public partial class LobbyNetwork : Node
         Multiplayer.ServerDisconnected += OnServerDisconnected;
         Multiplayer.PeerDisconnected += peerId =>
         {
-            if (_server != null) _session.RemovePlayer((int)peerId);
+            if (_server != null && _session.RemovePlayer((int)peerId))
+                BroadcastPlayers(CreatePlayerSnapshot());
         };
     }
 
@@ -96,22 +98,56 @@ public partial class LobbyNetwork : Node
             refusal = "В комнате нет свободных мест.";
 
         if (refusal != null)
+        {
             RpcId(peerId, MethodName.RejectJoin, refusal);
-        else if (RpcId(peerId, MethodName.AcceptJoin) != Error.Ok)
+            return;
+        }
+
+        var players = CreatePlayerSnapshot();
+        if (RpcId(peerId, MethodName.AcceptJoin, players) != Error.Ok)
+        {
             _session.RemovePlayer(peerId);
+            return;
+        }
+
+        BroadcastPlayers(players, exceptPeerId: peerId);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void AcceptJoin()
+    private void AcceptJoin(Godot.Collections.Dictionary<int, string> players)
     {
         if (!IsJoining) return;
 
-        string playerName = _pendingName;
         _pendingName = null;
         _joinTimeout.Stop();
         _session.BeginPlayerWaiting();
-        _session.TryAddPlayer(Multiplayer.GetUniqueId(), playerName);
+        _session.ApplyPlayerSnapshot(players);
         JoinAccepted?.Invoke();
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SyncPlayers(Godot.Collections.Dictionary<int, string> players)
+    {
+        if (_client != null && !IsJoining && !_session.IsHost)
+            _session.ApplyPlayerSnapshot(players);
+    }
+
+    private Godot.Collections.Dictionary<int, string> CreatePlayerSnapshot()
+    {
+        var players = new Godot.Collections.Dictionary<int, string>();
+        foreach (var (id, name) in _session.Players)
+            players.Add(id, name);
+
+        return players;
+    }
+
+    private void BroadcastPlayers(Godot.Collections.Dictionary<int, string> players, int exceptPeerId = 0)
+    {
+        foreach (int peerId in players.Keys)
+        {
+            if (peerId != exceptPeerId)
+                RpcId(peerId, MethodName.SyncPlayers, players);
+        }
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -136,7 +172,15 @@ public partial class LobbyNetwork : Node
         if (_client == null) return;
         DisconnectClient();
         _session.EndSession();
+        HasHostDisconnectNotice = true;
         HostDisconnected?.Invoke();
+    }
+
+    public bool TakeHostDisconnectNotice()
+    {
+        bool showNotice = HasHostDisconnectNotice;
+        HasHostDisconnectNotice = false;
+        return showNotice;
     }
 
     public Error StartHosting()

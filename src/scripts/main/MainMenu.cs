@@ -18,6 +18,13 @@ public partial class MainMenu : Control
 		joinLobbyButton.Pressed += OnJoinLobbyButtonPressed;
 		createLobbyButton.Pressed += OnCreateLobbyButtonPressed;
 		settingsButton.Pressed += OnSettingsButtonPressed;
+
+		if (GetNode<LobbyNetwork>("/root/LobbyNetwork").TakeHostDisconnectNotice())
+		{
+			var notice = new AcceptDialog { DialogText = "Связь с хостом потеряна." };
+			AddChild(notice);
+			notice.PopupCentered();
+		}
 	}
 
 	private void OnJoinLobbyButtonPressed()

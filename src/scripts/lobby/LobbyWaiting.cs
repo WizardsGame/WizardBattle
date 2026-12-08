@@ -48,8 +48,10 @@ public partial class LobbyWaiting : CanvasLayer
         }
 
         _session.PlayersChanged += RenderPlayers;
-        if (!_session.IsHost) _network.HostDisconnected += OnHostDisconnected;
+        _network.HostDisconnected += OnHostDisconnected;
         RenderPlayers();
+        if (_network.HasHostDisconnectNotice)
+            Callable.From(OnHostDisconnected).CallDeferred();
     }
 
     public override void _ExitTree()

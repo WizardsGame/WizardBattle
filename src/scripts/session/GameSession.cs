@@ -50,10 +50,23 @@ public partial class GameSession : Node
         return true;
     }
 
-    public void RemovePlayer(int playerId)
+    public bool RemovePlayer(int playerId)
     {
-        if (_players.Remove(playerId))
-            PlayersChanged?.Invoke();
+        if (!_players.Remove(playerId)) return false;
+
+        PlayersChanged?.Invoke();
+        return true;
+    }
+
+    public void ApplyPlayerSnapshot(IEnumerable<KeyValuePair<int, string>> players)
+    {
+        if (IsHost) return;
+
+        _players.Clear();
+        foreach (var (id, name) in players)
+            _players.Add(id, name);
+
+        PlayersChanged?.Invoke();
     }
 
     public bool TrySetLobbySettings(LobbySettings settings)
