@@ -3,7 +3,7 @@
 [ext_resource type="TileSet" uid="uid://dccyb3ivejq8s" path="res://src/assets/floor_tile/tile_map/floor_rock.tres" id="1_rfa1d"]
 [ext_resource type="Script" uid="uid://b8c11eovkvxf0" path="res://src/scripts/maps/MapView.cs" id="1_vklj7"]
 [ext_resource type="TileSet" uid="uid://bkmh84mhy0hhg" path="res://src/assets/wall_tile/tile_map/wall.tres" id="2_dmjg0"]
-[ext_resource type="Resource" uid="uid://2w18wkxpmhpy" path="res://src/assets/magic/spell_registry.tres" id="2_iwhwh"]
+[ext_resource type="Resource" uid="uid://2w18wkxpmhpy" path="res://src/assets/magic/spell_registry.tres" id="2_khimi"]
 [ext_resource type="Script" uid="uid://b3rbvxa8pa6v2" path="res://src/scripts/game/Match.cs" id="4_match"]
 [ext_resource type="PackedScene" uid="uid://5k5l45s2l75e" path="res://src/scenes/player/wizardPlayer.tscn" id="6_d3hki"]
 [ext_resource type="Texture2D" uid="uid://ektkdia8d7k8" path="res://src/assets/highlinght/atlases/choose.png" id="6_iwhwh"]
@@ -37,6 +37,7 @@ sources/0 = SubResource("TileSetAtlasSource_khimi")
 [node name="Match" type="Node2D" unique_id=1689643679 node_paths=PackedStringArray("World")]
 script = ExtResource("4_match")
 World = NodePath("HUD/ScreenLayout/ArenaSplit/WorldArea/WorldViewportContainer/WorldViewport/World")
+Registry = ExtResource("2_khimi")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=172260040]
 

@@ -4,7 +4,9 @@
 
 [resource]
 script = ExtResource("1_h6fv4")
+Id = "fireball"
 SpellName = "Огненный шар"
 Type = 1
 Damage = 25
+Range = 5
 metadata/_custom_type_script = "uid://rmjvsygkdfdk"

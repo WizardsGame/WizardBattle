@@ -11,12 +11,6 @@ public partial class Wizard : Node2D
     [Export] public int Health { get; set; } = 100;
     [Export] public int MaxHealth { get; set; } = 100;
 
-    // Заклинание-наказание за неверный ввод.
-    [Export] public Magic Punishment { get; set; }
-
-    // предложение (нормализованное) → заклинание
-    private Dictionary<string, Magic> _sentenceToSpell = new(StringComparer.OrdinalIgnoreCase);
-
     private Vector2I _posInCells;
     public Vector2I CurPosition => _posInCells;
 
@@ -33,36 +27,9 @@ public partial class Wizard : Node2D
         GD.Print($"{Name} получает {amount} урона. HP: {Health}/{MaxHealth}");
     }
 
-    public void SetSpellbook(Dictionary<string, Magic> sentenceToSpell)
+    public void Heal(int amount)
     {
-        _sentenceToSpell = sentenceToSpell ?? new(StringComparer.OrdinalIgnoreCase);
-    }
-
-    public Magic FindSpellBySentence(string sentence) =>
-        _sentenceToSpell.TryGetValue(SpellText.Normalize(sentence), out var m) ? m : null;
-
-    // Главная точка входа: точное совпадение → каст, иначе punishment.
-    public bool CastSentence(string sentence, CastContext ctx)
-    {
-        var spell = FindSpellBySentence(sentence);
-        if (spell != null)
-        {
-            spell.Cast(ctx);
-            return true;
-        }
-
-        ApplyPunishment(ctx);
-        return false;
-    }
-
-    private void ApplyPunishment(CastContext ctx)
-    {
-        if (Punishment == null)
-        {
-            GD.PrintErr("Punishment не задан в инспекторе Wizard!");
-            return;
-        }
-        // Наказание бьёт кастера.
-        Punishment.Cast(ctx.WithTarget(ctx.Caster.CurPosition, ctx.Caster));
+        Health = Mathf.Min(Health + amount, MaxHealth);
+        GD.Print($"{Name} лечит {amount} здоровья. HP: {Health}/{MaxHealth}");
     }
 }

@@ -96,6 +96,7 @@ public partial class LobbySpells : CanvasLayer
 			GD.Print($"  \"{s}\" → {id}");
 
 		SaveAssignments();
+		ChangeScene(ContinueScenePath);
 	}
 
 	private void SaveAssignments()

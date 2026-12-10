@@ -4,5 +4,7 @@
 
 [resource]
 script = ExtResource("1_3wlfo")
+Id = "teleport"
 SpellName = "Телепорт"
+Range = 5
 metadata/_custom_type_script = "uid://cqudqwkyg4wss"

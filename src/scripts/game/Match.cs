@@ -11,6 +11,7 @@ public enum InputMode
 {
 	Default, // Ожидание выбора
 	WizardPlayerSelected, // Игрок выбрал себя, ждём клетку куда переместиться
+	SelectWordForSpell,   // ждём выбор слова из инвентаря
 	CastingSpell // Выбрано заклинание, ждём цель заклинания
 }
 
@@ -39,28 +40,28 @@ public partial class Match : Node2D
 	//TODO: надо будет сделать отдельный спавнер 
 	[Export] public SpellRegistry Registry { get; set; }
 
-    private WizardPlayer _wizardPlayer; // сам игрок (singleton)
-    private List<Wizard> _wizards = new(); // другие игроки
-    private WizardPlayer _selectedWizard;
-    private SubViewportContainer _worldViewportContainer;
-    private SubViewport _worldViewport;
-    private Camera2D _arenaCamera;
-    private Vector2 _lastArenaViewportSize = Vector2.Zero;
+	private WizardPlayer _wizardPlayer; // сам игрок (singleton)
+	private List<Wizard> _wizards = new(); // другие игроки
+	private WizardPlayer _selectedWizard;
+	private SubViewportContainer _worldViewportContainer;
+	private SubViewport _worldViewport;
+	private Camera2D _arenaCamera;
+	private Vector2 _lastArenaViewportSize = Vector2.Zero;
 
 	//-------------------------------------------------------------
 
-    public override void _Ready()
-    {
-        try
-        {
-            _worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
-            _worldViewport = GetNode<SubViewport>("%WorldViewport");
-            _arenaCamera = GetNode<Camera2D>("%ArenaCamera");
-            World.CellClicked += OnWorldCellClicked;
-            World.CellHovered += OnWorldCellHovered;
+	public override void _Ready()
+	{
+		try
+		{
+			_worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
+			_worldViewport = GetNode<SubViewport>("%WorldViewport");
+			_arenaCamera = GetNode<Camera2D>("%ArenaCamera");
+			World.CellClicked += OnWorldCellClicked;
+			World.CellHovered += OnWorldCellHovered;
 
-            if (ArenaPaths is null || ArenaPaths.Length == 0)
-                throw new InvalidOperationException("Список ArenaPaths пуст.");
+			if (ArenaPaths is null || ArenaPaths.Length == 0)
+				throw new InvalidOperationException("Список ArenaPaths пуст.");
 
 			if (ArenaIndex < -1 || ArenaIndex >= ArenaPaths.Length)
 				throw new InvalidOperationException("ArenaIndex должен быть -1 или индексом из ArenaPaths.");
@@ -71,98 +72,142 @@ public partial class Match : Node2D
 
 			GD.Print($"Арена: {CurrentMap.Id} ({CurrentMap.Width} x {CurrentMap.Height}), индекс {index}.");
 
-            LoadWizards();
-        }
-        catch (Exception exception)
-        {
-            GD.PushError($"Не удалось запустить арену: {exception}");
-        }
-    }
+			LoadWizards();
 
-    public override void _Process(double delta)
-    {
-        if (_worldViewport == null || _arenaCamera == null || CurrentMap == null)
-            return;
+			_leftPanel = GetNodeOrNull<MatchLeftPanel>("%LeftPanel");
+			if (_leftPanel != null)
+			{
+				_leftPanel.InventoryWordSelected += OnInventoryWordSelected;
+				_leftPanel.MovementRequested += OnMovementRequested;
+				_leftPanel.SpellRequested += OnSpellRequested;
+			}
 
-        Vector2 viewportSize = _worldViewport.Size;
-        if (viewportSize == _lastArenaViewportSize || viewportSize == Vector2.Zero)
-            return;
-
-        _lastArenaViewportSize = viewportSize;
-        FitArenaCamera(viewportSize);
-    }
-
-    private void FitArenaCamera(Vector2 viewportSize)
-    {
-        Vector2I tileSize = World.Ground.TileSet.TileSize;
-        Vector2 mapSize = new(CurrentMap.Width * tileSize.X, CurrentMap.Height * tileSize.Y);
-        Vector2 mapCenter = new(mapSize.X / 2f, mapSize.Y / 2f);
-
-        _arenaCamera.Position = World.ToLocal(World.Ground.ToGlobal(mapCenter));
-
-        float fitZoom = Mathf.Min(viewportSize.X / mapSize.X, viewportSize.Y / mapSize.Y) * 0.9f;
-        _arenaCamera.Zoom = Vector2.One * fitZoom;
-    }
-
-    private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
-    {
-        if (_inputMode != InputMode.WizardPlayerSelected)
-            return;
-
-        if (isWithinMap)
-            UpdatePathPreview(hoveredCell);
-        else
-            World.ClearPathPreview();
-    }
-
-    private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
-    {
-        if (CurrentMap == null)
-            return;
-
-        GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
-
-        if (button == MouseButton.Left)
-        {
-            HandleLeftMouseClick(clickedCell);
-        }
-        else if (button == MouseButton.Right)
-            HandleRightMouseClick(clickedCell);
-    }
-
-    public override void _Input(InputEvent @event)
-    {
-        if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
-            mouseButton.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown) ||
-            _worldViewportContainer == null ||
-            !_worldViewportContainer.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
-        {
-            return;
-        }
-
-        var playerCamera = _wizardPlayer?.GetNodeOrNull<Camera2D>("%PlayerCamera");
-        if (playerCamera == null)
-            return;
-
-        float zoomFactor = mouseButton.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f;
-        float zoom = Mathf.Clamp(playerCamera.Zoom.X * zoomFactor, 0.5f, 4f);
-        playerCamera.Zoom = new Vector2(zoom, zoom);
-    }
-
-	private string _pendingSentence = "";
-
-	public void SetPendingSentence(string sentence)
-	{
-		_pendingSentence = sentence;
+			var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
+			if (lesson != null && _leftPanel != null)
+			{
+				var references = new List<string>();
+				foreach (var (challengeId, spellId) in lesson.SpellIdBySentence)
+					references.Add(challengeId);
+				_leftPanel.SetWords(references);
+				GD.Print($"[Match] Заполнено {references.Count} эталонов в панели.");
+			}
+			else
+			{
+				GD.Print($"_leftPanel is null: {_leftPanel == null}, lesson is null: {lesson == null}");
+				GD.PushError("Match: нет SessionLesson или MatchLeftPanel — инвентарь не заполнен.");
+			}
+			if (Registry == null)
+			{
+				GD.PushError("Match: Registry не назначен в инспекторе!");
+			}
+			else
+			{
+				Registry.Build();
+				if (Registry.All == null || Registry.All.Count == 0)
+					GD.PushError("Match: Registry пуст после Build().");
+				else
+					GD.Print($"[Match] Registry содержит {Registry.All.Count} заклинаний.");
+			}
+		}
+		catch (Exception exception)
+		{
+			GD.PushError($"Не удалось запустить арену: {exception}");
+		}
 	}
 
-	public void BeginCastingSpell(string sentence)
+	public override void _Process(double delta)
+	{
+		if (_worldViewport == null || _arenaCamera == null || CurrentMap == null)
+			return;
+
+		Vector2 viewportSize = _worldViewport.Size;
+		if (viewportSize == _lastArenaViewportSize || viewportSize == Vector2.Zero)
+			return;
+
+		_lastArenaViewportSize = viewportSize;
+		FitArenaCamera(viewportSize);
+	}
+
+	private void FitArenaCamera(Vector2 viewportSize)
+	{
+		Vector2I tileSize = World.Ground.TileSet.TileSize;
+		Vector2 mapSize = new(CurrentMap.Width * tileSize.X, CurrentMap.Height * tileSize.Y);
+		Vector2 mapCenter = new(mapSize.X / 2f, mapSize.Y / 2f);
+
+		_arenaCamera.Position = World.ToLocal(World.Ground.ToGlobal(mapCenter));
+
+		float fitZoom = Mathf.Min(viewportSize.X / mapSize.X, viewportSize.Y / mapSize.Y) * 0.9f;
+		_arenaCamera.Zoom = Vector2.One * fitZoom;
+	}
+
+	private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
+	{
+		if (_inputMode != InputMode.WizardPlayerSelected)
+			return;
+
+		if (isWithinMap)
+			UpdatePathPreview(hoveredCell);
+		else
+			World.ClearPathPreview();
+	}
+
+	private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
+	{
+		if (CurrentMap == null)
+			return;
+
+		GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
+
+		if (button == MouseButton.Left)
+		{
+			HandleLeftMouseClick(clickedCell);
+		}
+		else if (button == MouseButton.Right)
+			HandleRightMouseClick(clickedCell);
+	}
+
+	public override void _Input(InputEvent @event)
+	{
+		if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
+			mouseButton.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown) ||
+			_worldViewportContainer == null ||
+			!_worldViewportContainer.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
+		{
+			return;
+		}
+
+		var playerCamera = _wizardPlayer?.GetNodeOrNull<Camera2D>("%PlayerCamera");
+		if (playerCamera == null)
+			return;
+
+		float zoomFactor = mouseButton.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f;
+		float zoom = Mathf.Clamp(playerCamera.Zoom.X * zoomFactor, 0.5f, 4f);
+		playerCamera.Zoom = new Vector2(zoom, zoom);
+	}
+
+	private MatchLeftPanel _leftPanel;
+
+	private CastRequest? _pendingRequest;
+
+	// Данные задания, которые видит клиент.
+	public void SetChallenge(ChallengeView challenge)
+	{
+		// Пока храним только id и маску; при касте клиент пришлёт CastRequest.
+		_currentChallenge = challenge;
+	}
+
+	private ChallengeView? _currentChallenge;
+
+	// Клиент восстановил предложение и выбрал цель — отправляем на хост.
+	public void BeginCast(CastRequest request)
 	{
 		if (_wizardPlayer == null) return;
-		_pendingSentence = sentence;
+
+		_pendingRequest = request;
 		_selectedWizard = _wizardPlayer;
 		ChangeInputMode(InputMode.CastingSpell);
 	}
+
 	private void HandleLeftMouseClick(Vector2I clickedCell)
 	{
 		switch (_inputMode)
@@ -198,28 +243,168 @@ public partial class Match : Node2D
 
 			case InputMode.CastingSpell:
 			{
-				if (_selectedWizard == null) break;
+				if (_selectedWizard == null || _pendingRequest == null) break;
 
-				var ctx = new CastContext
-				{
-					Caster = _selectedWizard,
-					TargetCell = clickedCell,
-					TargetWizard = clickedCell == _wizardPlayer.CurPosition
-					? _wizardPlayer
-					: _wizards.Find(w => w.CurPosition == clickedCell),
-					Map = CurrentMap,
-					Ground = World.Ground,
-					WorldRoot = World
-				};
+				// Цель — клетка, по которой кликнули.
+				var request = _pendingRequest.Value with { TargetCell = clickedCell };
+				var result = HandleCast(request);
 
-				bool ok = _selectedWizard.CastSentence(_pendingSentence, ctx);
-				GD.Print(ok ? "Заклинание применено." : "Сработало наказание.");
+				GD.Print($"CastResult: {result.Outcome}, spellId = {result.SpellId ?? "<none>"}");
 
+				_pendingRequest = null;
 				ChangeInputMode(InputMode.Default);
 				break;
 			}
 		}
 	}
+
+	private CastResult HandleCast(CastRequest request)
+	{
+		// 1. Задание должно быть выдано этому игроку.
+		var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
+		if (lesson == null)
+			return CastResult.ConfigurationError();
+
+		var reference = lesson.GetReference(request.ChallengeId); // эталон с #...#, неизменяемый
+		if (reference == null)
+		{
+			GD.PushError($"HandleCast: ChallengeId \"{request.ChallengeId}\" не найден в SessionLesson.");
+			return CastResult.ConfigurationError();
+		}
+
+		// 2. Сверка ответа — Ordinal, без нормализации.
+		bool correct = string.Equals(request.SubmittedSentence, reference, System.StringComparison.Ordinal);
+
+		if (!correct)
+		{
+			var punishment = Registry?.RandomPunishment();
+			if (punishment == null)
+			{
+				GD.PushError("HandleCast: нет наказаний в реестре.");
+				return CastResult.ConfigurationError();
+			}
+
+			var miscastCtx = BuildCastContext(_selectedWizard, request.TargetCell);
+			punishment.Cast(miscastCtx);
+			return CastResult.Miscast(punishment.Id);
+		}
+
+		// 3. Ответ верный — ищем заклинание по id из урока.
+		var spellId = lesson.GetSpellId(request.ChallengeId);
+		GD.Print($"[HandleCast] Registry is null: {Registry == null}");
+		GD.Print($"[HandleCast] Registry.All is null: {Registry?.All == null}");
+		GD.Print($"[HandleCast] spellId: \"{spellId}\"");
+		var spell = Registry?.Get(spellId);
+		if (spell == null)
+		{
+			GD.PushError($"HandleCast: заклинание \"{spellId}\" не найдено в реестре (ChallengeId \"{request.ChallengeId}\").");
+			return CastResult.ConfigurationError();
+		}
+
+		// 4. Проверка допустимости цели — до применения эффекта.
+		if (!IsTargetAllowed(spell, request.TargetCell))
+			return CastResult.Rejected(spell.Id);
+
+		// 5. Применение эффекта
+		var ctx = BuildCastContext(_selectedWizard, request.TargetCell);
+		bool applied = spell.Cast(ctx);
+
+		return applied ? CastResult.Applied(spell.Id) : CastResult.Rejected(spell.Id);
+	}
+
+	private void OnInventoryWordSelected(string word)
+	{
+		// Реагируем только в режиме выбора слова.
+		if (_inputMode != InputMode.SelectWordForSpell)
+		{
+			GD.Print("Match: слово выбрано вне режима заклинания — игнорируется.");
+			return;
+		}
+
+		if (_selectedWizard == null)
+		{
+			GD.PushError("Match: _selectedWizard == null — сначала нажми SpellButton.");
+			return;
+		}
+
+		if (World == null)
+		{
+			GD.PushError("Match: World == null.");
+			return;
+		}
+		
+		var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
+		if (lesson == null) { GD.PushError("Match: нет SessionLesson."); return; }
+
+		var challengeId = word;   // заглушка: ChallengeId = эталон
+		var spellId = lesson.GetSpellId(challengeId);
+		var spell = Registry?.Get(spellId);
+		if (spell == null)
+		{
+			GD.PushError($"Match: заклинание \"{spellId}\" не найдено в реестре.");
+			ChangeInputMode(InputMode.Default);
+			return;
+		}
+
+		_pendingRequest = new CastRequest(challengeId, word, Vector2I.Zero);
+
+		// Строим контекст «как будто цель — текущая клетка кастера», чтобы GetTargets знал кастера и карту.
+		var ctx = BuildCastContext(_selectedWizard, _selectedWizard.CurPosition);
+		var targets = spell.GetTargets(ctx);
+
+		// Отфильтровать занятые другими магами (если GetTargets этого не делает).
+		foreach (var w in _wizards)
+			targets.Remove(w.CurPosition);
+
+		World.ShowHighlight(targets);
+		GD.Print($"Match: подсвечено {targets.Count} клеток для \"{spell.SpellName}\".");
+
+		ChangeInputMode(InputMode.CastingSpell);
+	}
+
+	private void OnMovementRequested()
+	{
+		// Кнопка «Движение» — вход в режим выбора клетки для перемещения.
+		if (_wizardPlayer == null) return;
+		BeginWizardSelection(_wizardPlayer);
+	}
+
+	private void OnSpellRequested()
+	{
+		if (_wizardPlayer == null) return;
+		_selectedWizard = _wizardPlayer;
+		ChangeInputMode(InputMode.SelectWordForSpell);
+		GD.Print("Match: выберите слово из инвентаря.");
+	}
+
+	private CastContext BuildCastContext(Wizard caster, Vector2I targetCell)
+	{
+		Wizard targetWizard =
+			targetCell == _wizardPlayer.CurPosition ? _wizardPlayer :
+			_wizards.Find(w => w.CurPosition == targetCell);
+
+		return new CastContext
+		{
+			Caster = caster,
+			TargetCell = targetCell,
+			TargetWizard = targetWizard,
+			Map = CurrentMap,
+			Ground = World.Ground,
+			WorldRoot = World
+		};
+	}
+
+	private bool IsTargetAllowed(Magic spell, Vector2I cell)
+	{
+		if (CurrentMap == null || !InBounds(cell)) return false;
+
+		// Занятость/проходимость — на усмотрение конкретного заклинания.
+		// Базовая проверка: клетка в пределах карты.
+		return true;
+	}
+
+	private bool InBounds(Vector2I c) =>
+		c.X >= 0 && c.Y >= 0 && c.X < CurrentMap.Width && c.Y < CurrentMap.Height;
 
 	private void BeginWizardSelection(WizardPlayer wizard)
 	{
@@ -229,15 +414,6 @@ public partial class Match : Node2D
 		var reachableCells = wizard.CalculateReachableCells(CurrentMap, _wizards);
 		World.ShowHighlight(reachableCells);
 		GD.Print($"Выбран игрок {_selectedWizard.CurPosition}");
-	}
-
-	// Точка входа для UI/системы заклинаний: после выбора заклинания можно вызвать этот метод.
-	public void BeginCastingSpell()
-	{
-		if (_wizardPlayer == null) return;
-
-		_selectedWizard = _wizardPlayer;
-		ChangeInputMode(InputMode.CastingSpell);
 	}
 
 	private void UpdatePathPreview(Vector2I targetCell)
@@ -252,12 +428,14 @@ public partial class Match : Node2D
 		World.ShowPathPreview(_wizardPlayer.GetPathTo(targetCell), _wizardPlayer.CurPosition);
 	}
 
-        // В цикле собираем ТОЛЬКО остальных игроков
-        var wizardsParent = GetNodeOrNull<Node>("%Wizards");
-        if (wizardsParent == null) return;
-
-		if (_inputMode == InputMode.WizardPlayerSelected)
+		// В цикле собираем ТОЛЬКО остальных игроков
+	private void ChangeInputMode(InputMode nextMode)
+	{
+		if (_inputMode == InputMode.WizardPlayerSelected ||
+		_inputMode == InputMode.CastingSpell)
+		{
 			World?.ClearSelectionHighlights();
+		}
 
 		_inputMode = nextMode;
 		if (nextMode == InputMode.Default)
@@ -295,37 +473,5 @@ public partial class Match : Node2D
 					_wizards.Add(wizard);
 			}
 		}
-
-		// Строим заклинания из сессии и раздаём всем магам.
-		var session = GetNode<GameSession>("/root/GameSession");
-		GD.Print($"[Match] Draft is null: {session.Draft == null}");
-		if (session.Draft != null)
-		{
-			GD.Print($"[Match] SpellIdBySentence: {session.Draft.SpellIdBySentence.Count}");
-			foreach (var (s, id) in session.Draft.SpellIdBySentence)
-				GD.Print($"  \"{s}\" → {id}");
-		}
-
-		Registry?.Build();
-		GD.Print($"[Match] Registry is null: {Registry == null}");
-		GD.Print($"[Match] Registry.All count: {Registry?.All?.Count ?? -1}");
-		if (Registry?.All != null)
-			foreach (var (id, spell) in Registry.All)
-				GD.Print($"  registry id: \"{id}\" → {spell.SpellName}");
-
-		var spellbook = session.BuildSpellbook(Registry);
-
-		GD.Print($"Spellbook: {spellbook.Count} записей");
-		foreach (var (sentence, spell) in spellbook)
-			GD.Print($"  \"{sentence}\" → {spell.SpellName}");
-
-		_wizardPlayer.SetSpellbook(spellbook);
-		foreach (var w in _wizards) w.SetSpellbook(spellbook);
-
-		// Дефолтный Punishment, если не задан в инспекторе.
-		if (_wizardPlayer.Punishment == null)
-			_wizardPlayer.Punishment = new Punishment();
-		foreach (var w in _wizards)
-			if (w.Punishment == null) w.Punishment = _wizardPlayer.Punishment;
-	}   // ← закрывает LoadWizards
+	}
 }

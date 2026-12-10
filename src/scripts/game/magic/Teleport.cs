@@ -1,4 +1,3 @@
-// пока не работает, не трогать
 using Godot;
 using WizardBattle.Maps;
 
@@ -15,37 +14,35 @@ public partial class Teleport : Magic
 		Damage = 0;
 	}
 
-	public override void Cast(CastContext ctx)
-	{
-		var target = ctx.TargetCell;
+	public override bool Cast(CastContext ctx)
+{
+    var target = ctx.TargetCell;
 
-		// 1. В пределах карты?
-		if (!ctx.InBounds(target))
-		{
-			GD.Print("Teleport: цель вне карты.");
-			return;
-		}
+    if (!ctx.InBounds(target))
+    {
+        GD.Print("Teleport: цель вне карты.");
+        return false;
+    }
 
-		// 2. Клетка проходима?
-		var cell = ctx.CellAt(target);
-		if (!IsWalkable(cell))
-		{
-			GD.Print($"Teleport: клетка ({target.X}, {target.Y}) непроходима.");
-			return;
-		}
+    var cell = ctx.CellAt(target);
+    if (cell == null || !cell.IsWalkable)
+    {
+        GD.Print($"Teleport: клетка ({target.X}, {target.Y}) непроходима.");
+        return false;
+    }
 
-		// 3. На клетке уже кто-то стоит?
-		if (ctx.TargetWizard != null)
-		{
-			GD.Print("Teleport: клетка занята.");
-			return;
-		}
+    if (ctx.TargetWizard != null)
+    {
+        GD.Print("Teleport: клетка занята.");
+        return false;
+    }
 
-		// 4. Перемещаем кастера.
-		ctx.Caster.PlaceOnCell(target, ctx.Ground);
-		GD.Print($"Teleport: {ctx.Caster.Name} → ({target.X}, {target.Y}).");
+    ctx.Caster.PlaceOnCell(target, ctx.Ground);
+    GD.Print($"Teleport: {ctx.Caster.Name} → ({target.X}, {target.Y}).");
+    return true;
 	}
 
+	//временно
 	private static bool IsWalkable(VirtualCell cell)
 	{
 		// Подстрой под свою модель клеток.
