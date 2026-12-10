@@ -1,0 +1,77 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="lobby-flow" name="Подключение игрока">
+    <mxGraphModel grid="1" page="1" pageWidth="1200" pageHeight="950">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="host" value="Хост" style="text;html=1;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="35" width="350" height="40" />
+        </mxCell>
+        <mxCell id="guest" value="Игрок" style="text;html=1;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="655" y="35" width="350" height="40" />
+        </mxCell>
+        <mxCell id="open" value="Завершает подготовку материала&lt;br&gt;и открывает лобби (UDP 7000)" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="100" width="350" height="68" />
+        </mxCell>
+        <mxCell id="form" value="Открывает форму и вводит IP, порт и имя" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="655" y="100" width="350" height="68" />
+        </mxCell>
+        <mxCell id="ready" value="Показывает IP и порт&lt;br&gt;Даёт адрес игроку" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="215" width="350" height="68" />
+        </mxCell>
+        <mxCell id="connect" value="Подключается к ENet&lt;br&gt;После соединения отправляет имя хосту" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="655" y="215" width="350" height="68" />
+        </mxCell>
+        <mxCell id="check" value="Лобби открыто,&lt;br&gt;имя допустимо&lt;br&gt;и есть место?" style="rhombus;whiteSpace=wrap;html=1;fontSize=15;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="105" y="345" width="270" height="120" />
+        </mxCell>
+        <mxCell id="reject" value="Сообщение об ошибке&lt;br&gt;Форма доступна для новой попытки" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="655" y="410" width="350" height="68" />
+        </mxCell>
+        <mxCell id="accept" value="Регистрирует peer ID и имя&lt;br&gt;Рассылает актуальный список игроков" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="530" width="350" height="68" />
+        </mxCell>
+        <mxCell id="waiting" value="Открывает экран ожидания&lt;br&gt;и показывает список игроков" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="655" y="530" width="350" height="68" />
+        </mxCell>
+        <mxCell id="remove" value="При выходе игрока удаляет его из списка&lt;br&gt;и рассылает обновление" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="675" width="350" height="68" />
+        </mxCell>
+        <mxCell id="closed" value="При закрытии лобби очищает сессию&lt;br&gt;и возвращается в меню с сообщением" style="rounded=1;whiteSpace=wrap;html=1;fontSize=15;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="655" y="675" width="350" height="68" />
+        </mxCell>
+        <mxCell id="a" source="open" target="ready" value="Сервер запущен" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="b" source="form" target="connect" value="" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="c" source="ready" target="connect" value="IP и порт" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="d" source="connect" target="check" value="Запрос на вход" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;exitX=0;exitY=0.76;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e" source="check" target="accept" value="Да" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="f" source="check" target="reject" value="Отказ" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="g" source="accept" target="waiting" value="Подтверждение и список" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="h" source="connect" target="reject" value="Ошибка сети или тайм-аут" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="i" source="waiting" target="remove" value="Выход игрока" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;exitX=0;exitY=0.8;entryX=1;entryY=0.5;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="j" source="waiting" target="closed" value="Связь с хостом потеряна" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=12;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

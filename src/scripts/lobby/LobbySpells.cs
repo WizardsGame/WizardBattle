@@ -7,7 +7,7 @@ using WizardBattle.Session;
 public partial class LobbySpells : CanvasLayer
 {
 	[Export] public string BackScenePath = "res://src/scenes/lobby/lobby.tscn";
-	[Export] public string ContinueScenePath = "res://src/scenes/game/match.tscn";
+	[Export] public string ContinueScenePath = "res://src/scenes/lobby/lobby_waiting.tscn";
 	[Export] public PackedScene SpellItemScene { get; set; }
 	[Export] public SpellRegistry Registry { get; set; }
 
@@ -96,13 +96,6 @@ public partial class LobbySpells : CanvasLayer
 			GD.Print($"  \"{s}\" → {id}");
 
 		SaveAssignments();
-
-		GD.Print($"[LobbySpells] после SaveAssignments: Draft.SpellIdBySentence = {_session.Draft?.SpellIdBySentence.Count}");
-		foreach (var (s, id) in _session.Draft?.SpellIdBySentence ?? new())
-			GD.Print($"  \"{s}\" → {id}");
-
-		if (!ChangeScene(ContinueScenePath)) return;
-		_session.StartMatch();
 	}
 
 	private void SaveAssignments()

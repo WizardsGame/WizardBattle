@@ -39,18 +39,28 @@ public partial class Match : Node2D
 	//TODO: надо будет сделать отдельный спавнер 
 	[Export] public SpellRegistry Registry { get; set; }
 
-	private WizardPlayer _wizardPlayer; // сам игрок (singleton)
-	private List<Wizard> _wizards = new(); // другие игроки
-	private WizardPlayer _selectedWizard;
+    private WizardPlayer _wizardPlayer; // сам игрок (singleton)
+    private List<Wizard> _wizards = new(); // другие игроки
+    private WizardPlayer _selectedWizard;
+    private SubViewportContainer _worldViewportContainer;
+    private SubViewport _worldViewport;
+    private Camera2D _arenaCamera;
+    private Vector2 _lastArenaViewportSize = Vector2.Zero;
 
 	//-------------------------------------------------------------
 
-	public override void _Ready()
-	{
-		try
-		{
-			if (ArenaPaths is null || ArenaPaths.Length == 0)
-				throw new InvalidOperationException("Список ArenaPaths пуст.");
+    public override void _Ready()
+    {
+        try
+        {
+            _worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
+            _worldViewport = GetNode<SubViewport>("%WorldViewport");
+            _arenaCamera = GetNode<Camera2D>("%ArenaCamera");
+            World.CellClicked += OnWorldCellClicked;
+            World.CellHovered += OnWorldCellHovered;
+
+            if (ArenaPaths is null || ArenaPaths.Length == 0)
+                throw new InvalidOperationException("Список ArenaPaths пуст.");
 
 			if (ArenaIndex < -1 || ArenaIndex >= ArenaPaths.Length)
 				throw new InvalidOperationException("ArenaIndex должен быть -1 или индексом из ArenaPaths.");
@@ -61,59 +71,83 @@ public partial class Match : Node2D
 
 			GD.Print($"Арена: {CurrentMap.Id} ({CurrentMap.Width} x {CurrentMap.Height}), индекс {index}.");
 
-			LoadWizards();
+            LoadWizards();
+        }
+        catch (Exception exception)
+        {
+            GD.PushError($"Не удалось запустить арену: {exception}");
+        }
+    }
 
-		}
-		catch (Exception exception)
-		{
-			GD.PushError($"Не удалось запустить арену: {exception}");
-		}
-	}
+    public override void _Process(double delta)
+    {
+        if (_worldViewport == null || _arenaCamera == null || CurrentMap == null)
+            return;
 
-	public override void _UnhandledInput(InputEvent @event)
-	{
-		if (CurrentMap == null || World?.Ground == null)
-		{
-			return;
-		}
+        Vector2 viewportSize = _worldViewport.Size;
+        if (viewportSize == _lastArenaViewportSize || viewportSize == Vector2.Zero)
+            return;
 
-		// Пока выбран маг, обновляем маршрут при наведении на клетку.
-		if (@event is InputEventMouseMotion && _inputMode == InputMode.WizardPlayerSelected)
-		{
-			if (TryGetCellUnderMouse(out var hoveredCell))
-				UpdatePathPreview(hoveredCell);
-			else
-				World.ClearPathPreview();
+        _lastArenaViewportSize = viewportSize;
+        FitArenaCamera(viewportSize);
+    }
 
-			return;
-		}
+    private void FitArenaCamera(Vector2 viewportSize)
+    {
+        Vector2I tileSize = World.Ground.TileSet.TileSize;
+        Vector2 mapSize = new(CurrentMap.Width * tileSize.X, CurrentMap.Height * tileSize.Y);
+        Vector2 mapCenter = new(mapSize.X / 2f, mapSize.Y / 2f);
 
-		if (@event is InputEventMouseButton mouseButton && mouseButton.Pressed)
-		{
-			if (!TryGetCellUnderMouse(out var clickedCell)) return;
+        _arenaCamera.Position = World.ToLocal(World.Ground.ToGlobal(mapCenter));
 
-			GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
+        float fitZoom = Mathf.Min(viewportSize.X / mapSize.X, viewportSize.Y / mapSize.Y) * 0.9f;
+        _arenaCamera.Zoom = Vector2.One * fitZoom;
+    }
 
-			if (mouseButton.ButtonIndex == MouseButton.Left)
-			{
-				HandleLeftMouseClick(clickedCell);
-			}
+    private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
+    {
+        if (_inputMode != InputMode.WizardPlayerSelected)
+            return;
 
-			else if (mouseButton.ButtonIndex == MouseButton.Right)
-			{
-				HandleRightMouseClick(clickedCell);
-			}
-		}
-	}
+        if (isWithinMap)
+            UpdatePathPreview(hoveredCell);
+        else
+            World.ClearPathPreview();
+    }
 
-	private bool TryGetCellUnderMouse(out Vector2I cell)
-	{
-		Vector2 localPos = World.Ground.ToLocal(GetGlobalMousePosition());
-		cell = World.Ground.LocalToMap(localPos);
+    private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
+    {
+        if (CurrentMap == null)
+            return;
 
-		return cell.X >= 0 && cell.Y >= 0 &&
-			   cell.X < CurrentMap.Width && cell.Y < CurrentMap.Height;
-	}
+        GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
+
+        if (button == MouseButton.Left)
+        {
+            HandleLeftMouseClick(clickedCell);
+        }
+        else if (button == MouseButton.Right)
+            HandleRightMouseClick(clickedCell);
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
+            mouseButton.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown) ||
+            _worldViewportContainer == null ||
+            !_worldViewportContainer.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
+        {
+            return;
+        }
+
+        var playerCamera = _wizardPlayer?.GetNodeOrNull<Camera2D>("%PlayerCamera");
+        if (playerCamera == null)
+            return;
+
+        float zoomFactor = mouseButton.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f;
+        float zoom = Mathf.Clamp(playerCamera.Zoom.X * zoomFactor, 0.5f, 4f);
+        playerCamera.Zoom = new Vector2(zoom, zoom);
+    }
 
 	private string _pendingSentence = "";
 
@@ -218,9 +252,9 @@ public partial class Match : Node2D
 		World.ShowPathPreview(_wizardPlayer.GetPathTo(targetCell), _wizardPlayer.CurPosition);
 	}
 
-	private void ChangeInputMode(InputMode nextMode)
-	{
-		if (_inputMode == nextMode) return;
+        // В цикле собираем ТОЛЬКО остальных игроков
+        var wizardsParent = GetNodeOrNull<Node>("%Wizards");
+        if (wizardsParent == null) return;
 
 		if (_inputMode == InputMode.WizardPlayerSelected)
 			World?.ClearSelectionHighlights();

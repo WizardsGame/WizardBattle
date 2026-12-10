@@ -1,0 +1,212 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scripts/lobby/LobbyWaiting.cs" id="1_waiting"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu"]
+bg_color = Color(0.435294, 0.435294, 0.435294, 1)
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+
+[node name="LobbyWaiting" type="CanvasLayer"]
+script = ExtResource("1_waiting")
+
+[node name="RootPanel" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="RootMargin" type="MarginContainer" parent="RootPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 15
+
+[node name="MenuPanel" type="PanelContainer" parent="RootPanel/RootMargin"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_menu")
+
+[node name="MenuVBox" type="VBoxContainer" parent="RootPanel/RootMargin/MenuPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="LobbyTitle" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Лобби"
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Body" type="HBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="PlayersColumn" type="VBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PlayersTitle" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/PlayersColumn"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Игроки"
+horizontal_alignment = 1
+
+[node name="Players" type="ItemList" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/PlayersColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SettingsPanel" type="PanelContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.0
+
+[node name="Padding" type="MarginContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 10
+
+[node name="SettingsVBox" type="VBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SettingsTitle" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Настройки"
+horizontal_alignment = 1
+
+[node name="SettingsScroll" type="ScrollContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Fields" type="GridContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+columns = 2
+
+[node name="PlayerSpeedLabel" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Скорость перемещения"
+autowrap_mode = 3
+
+[node name="PlayerSpeed" type="SpinBox" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 2147483647.0
+step = 1.0
+value = 5.0
+alignment = 2
+suffix = "тайл."
+
+[node name="TimePerTurnLabel" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Время на ход"
+autowrap_mode = 3
+
+[node name="TimePerTurn" type="SpinBox" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 2147483647.0
+step = 1.0
+value = 15.0
+alignment = 2
+suffix = "сек."
+
+[node name="TimeToWriteLabel" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Время на ввод заклинания"
+autowrap_mode = 3
+
+[node name="TimeToWrite" type="SpinBox" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 2147483647.0
+step = 1.0
+value = 15.0
+alignment = 2
+suffix = "сек."
+
+[node name="MaxRoundLabel" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Максимум раундов"
+autowrap_mode = 3
+
+[node name="MaxRound" type="SpinBox" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 2147483647.0
+step = 1.0
+value = 100.0
+alignment = 2
+
+[node name="MaxPlayerLabel" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Максимум игроков"
+autowrap_mode = 3
+
+[node name="MaxPlayer" type="SpinBox" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body/SettingsPanel/Padding/SettingsVBox/SettingsScroll/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 2147483647.0
+step = 1.0
+value = 2.0
+alignment = 2
+
+[node name="WaitingLabel" type="Label" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.0
+text = "Ожидание начала игры…"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Footer" type="HBoxContainer" parent="RootPanel/RootMargin/MenuPanel/MenuVBox"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MainMenuButton" type="Button" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "В главное меню"
+
+[node name="StartButton" type="Button" parent="RootPanel/RootMargin/MenuPanel/MenuVBox/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "Начать"

@@ -1,10 +1,10 @@
 using Godot;
-using System;
+using WizardBattle.Session;
 
 public partial class LobbyJoin : CanvasLayer
 {
 	[Export] public string BackScenePath = "res://src/scenes/main/main.tscn";
-	[Export] public string JoinLobbyScenePath = "тут должен быть путь к сцене лобби";
+	[Export] public string JoinLobbyScenePath = "res://src/scenes/lobby/lobby_waiting.tscn";
 	
 	public override void _Ready()
 	{
@@ -17,15 +17,16 @@ public partial class LobbyJoin : CanvasLayer
 	
 	private void OnJoinLobbyButtonPressed()
 	{
-		GD.Print("Нажата кнопка: Присоединение к комнате");
-	
-		if (ResourceLoader.Exists(JoinLobbyScenePath))
+		var session = GetNode<GameSession>("/root/GameSession");
+		var error = GetTree().ChangeSceneToFile(JoinLobbyScenePath);
+		if (error == Error.Ok)
 		{
-			GetTree().ChangeSceneToFile(JoinLobbyScenePath);
+			// Пока транспорта нет, открываем локальное представление игрока.
+			session.BeginPlayerWaiting();
 		}
 		else
 		{
-			GD.PrintErr($"Ошибка: Сцена по пути {JoinLobbyScenePath} не найдена!");
+			GD.PushError($"Не удалось открыть сцену {JoinLobbyScenePath}: {error}");
 		}
 	}
 	
