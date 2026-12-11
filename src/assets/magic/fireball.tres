@@ -9,4 +9,5 @@ SpellName = "Огненный шар"
 Type = 1
 Damage = 25
 Range = 5
+AreaRadius = 3
 metadata/_custom_type_script = "uid://rmjvsygkdfdk"

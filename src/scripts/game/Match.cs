@@ -48,8 +48,9 @@ public partial class Match : Node2D
 	private Camera2D _arenaCamera;
 	private Vector2 _lastArenaViewportSize = Vector2.Zero;
 
-	//-------------------------------------------------------------
+	private HashSet<Vector2I> _highlightedTargets = new();
 
+	//-------------------------------------------------------------
 	public override void _Ready()
 	{
 		try
@@ -302,8 +303,11 @@ public partial class Match : Node2D
 		}
 
 		// 4. Проверка допустимости цели — до применения эффекта.
-		if (!IsTargetAllowed(spell, request.TargetCell))
+		if (!_highlightedTargets.Contains(request.TargetCell))
+		{
+			GD.Print($"HandleCast: клетка ({request.TargetCell.X},{request.TargetCell.Y}) вне зоны видимости — отклонено.");
 			return CastResult.Rejected(spell.Id);
+		}
 
 		// 5. Применение эффекта
 		var ctx = BuildCastContext(_selectedWizard, request.TargetCell);
@@ -351,6 +355,9 @@ public partial class Match : Node2D
 		// Строим контекст «как будто цель — текущая клетка кастера», чтобы GetTargets знал кастера и карту.
 		var ctx = BuildCastContext(_selectedWizard, _selectedWizard.CurPosition);
 		var targets = spell.GetTargets(ctx);
+
+		_highlightedTargets = new HashSet<Vector2I>(targets.Keys);
+		World.ShowHighlight(targets);
 
 		// Отфильтровать занятые другими магами (если GetTargets этого не делает).
 		foreach (var w in _wizards)
@@ -435,6 +442,7 @@ public partial class Match : Node2D
 		_inputMode == InputMode.CastingSpell)
 		{
 			World?.ClearSelectionHighlights();
+			_highlightedTargets.Clear();
 		}
 
 		_inputMode = nextMode;

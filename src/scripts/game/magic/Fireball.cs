@@ -21,14 +21,23 @@ public partial class Fireball : Magic
             return false;
         }
 
-		// Область 3x3 с центром в TargetCell.
         int hitCount = 0;
-        for (int dy = -1; dy <= 1; dy++)
-        {
-            for (int dx = -1; dx <= 1; dx++)
+		int r = AreaRadius;
+
+		for (int dy = -r; dy <= r; dy++)
+		{
+			for (int dx = -r; dx <= r; dx++)
             {
+				//не самая лучшая идея, но по сути площадь поражения это круг
+				if (dx*dx + dy*dy > r*r) continue;
+				
                 var pos = ctx.TargetCell + new Vector2I(dx, dy);
                 if (!ctx.InBounds(pos)) continue;
+
+				// Видимость от центра взрыва, а не от кастера.
+            	if (!IgnoresLineOfSight &&
+                !HasLineOfSight(ctx, ctx.TargetCell, pos))
+                continue;
 
                 var target = FindWizardAt(ctx, pos);
                 if (target == null) continue;
@@ -41,7 +50,7 @@ public partial class Fireball : Magic
 
         if (hitCount == 0)
         {
-            GD.Print($"Fireball: урон {Damage} в область 3x3 вокруг ({ctx.TargetCell.X}, {ctx.TargetCell.Y}) — целей нет.");
+            GD.Print($"Fireball: урон {Damage} в область вокруг ({ctx.TargetCell.X}, {ctx.TargetCell.Y}) — целей нет.");
         }
 
         return hitCount > 0;   // применено, только если кого-то задело
