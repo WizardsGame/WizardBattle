@@ -11,8 +11,6 @@ public partial class MatchLeftPanel : PanelContainer
 	private ProgressBar _healthBar;
 	private Label _healthText;
 	private ButtonGroup _inventoryButtonGroup = new();
-
-	public event Action<string> InventoryWordSelected;
 	public event Action MovementRequested;
 	public event Action SpellRequested;
 
@@ -25,13 +23,6 @@ public partial class MatchLeftPanel : PanelContainer
 
 		GetNode<Button>("%MovementButton").Pressed += () => MovementRequested?.Invoke();
 		GetNode<Button>("%SpellButton").Pressed += () => SpellRequested?.Invoke();
-	}
-
-	public void SetWords(IEnumerable<string> words)
-	{
-		ClearInventory();
-		foreach (var w in words)
-			AddWord(w);
 	}
 
 	public void SetHealth(double current, double maximum)
@@ -52,17 +43,35 @@ public partial class MatchLeftPanel : PanelContainer
 		return inventoryWord;
 	}
 
+	public event Action<string, string> InventoryWordSelected;   // spellId, spellName
+	private readonly Dictionary<string, string> _spellIdByText = new(StringComparer.Ordinal);
+
 	public void ClearInventory()
 	{
 		_inventoryButtonGroup = new ButtonGroup();
 		_inventoryButtonGroup.AllowUnpress = false;
+
+		if (_inventoryList == null) return;
+
 		foreach (Node child in _inventoryList.GetChildren())
 			child.QueueFree();
 	}
 
+	public void SetWords(IEnumerable<(string SpellId, string SpellName)> words)
+	{
+		ClearInventory();
+		_spellIdByText.Clear();
+		foreach (var (spellId, spellName) in words)
+		{
+			_spellIdByText[spellName] = spellId;
+			AddWord(spellName);
+		}
+	}
+
 	private void OnInventoryWordPressed(string word)
 	{
-		GD.Print($"выбрано слово {word}");
-		InventoryWordSelected?.Invoke(word);
+		var spellId = _spellIdByText.TryGetValue(word, out var id) ? id : null;
+		if (spellId == null) return;
+		InventoryWordSelected?.Invoke(spellId, word);
 	}
 }

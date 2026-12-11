@@ -9,8 +9,9 @@ public class SessionLesson
     public ImmutableDictionary<string, ImmutableArray<string>> SentencesByWord { get; }
 
     public ImmutableDictionary<string, string> SpellIdBySentence { get; }
-    private readonly ImmutableDictionary<string, string> _referenceByChallengeId;
-    
+    // spellId → (word, reference)
+    private readonly ImmutableDictionary<string, (string Word, string Reference)> _challengeBySpellId;
+
     public SessionLesson(LessonDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -27,33 +28,39 @@ public class SessionLesson
         SpellIdBySentence = draft.SpellIdBySentence.ToImmutableDictionary(
             StringComparer.Ordinal);
 
-        _referenceByChallengeId = SpellIdBySentence.ToImmutableDictionary(
-            entry => entry.Key,
-            entry => entry.Key,
-            StringComparer.Ordinal);
+        var bySpell = new System.Collections.Generic.Dictionary<string, (string, string)>(StringComparer.Ordinal);
+        foreach (var (word, sentences) in SentencesByWord)
+            foreach (var sentence in sentences)
+                if (SpellIdBySentence.TryGetValue(sentence, out var spellId) && !bySpell.ContainsKey(spellId))
+                    bySpell[spellId] = (word, sentence);
+
+        _challengeBySpellId = bySpell.ToImmutableDictionary(StringComparer.Ordinal);
     }
+
+    public (string Word, string Reference)? GetChallengeBySpellId(string spellId) =>
+        _challengeBySpellId.TryGetValue(spellId, out var v) ? v : null;
+
     // Эталон с #...# для сверки ответа. null, если ChallengeId неизвестен.
     public string GetReference(string challengeId) =>
-        !string.IsNullOrEmpty(challengeId) &&
-        _referenceByChallengeId.TryGetValue(challengeId, out var reference)
-            ? reference
-            : null;
+        SpellIdBySentence.ContainsKey(challengeId) ? challengeId : null;
 
     // spellId, назначенный этому предложению. null, если ChallengeId неизвестен.
     public string GetSpellId(string challengeId) =>
-        !string.IsNullOrEmpty(challengeId) &&
-        SpellIdBySentence.TryGetValue(challengeId, out var spellId)
-            ? spellId
-            : null;
+        SpellIdBySentence.TryGetValue(challengeId, out var id) ? id : null;
 
-    // Маска для клиента: эталон с #...# → предложение с пропуском.
-    // Замените "___" на нужный плейсхолдер, если требуется.
-    public string GetMaskedSentence(string challengeId)
-    {
-        var reference = GetReference(challengeId);
-        return reference == null ? null : MaskBlank(reference);
-    }
+    // Маска для клиента: #...# → фиксированное "_____".
+    public string GetMaskedSentence(string reference) =>
+        MaskBlank(reference);
 
+    private const int BlankLength = 5;
     private static string MaskBlank(string template) =>
-        System.Text.RegularExpressions.Regex.Replace(template, "#.+?#", "___");
+        System.Text.RegularExpressions.Regex.Replace(
+            template, "#.+?#", new string('_', BlankLength));
+
+    // Только на хосте: правильная форма из #...#.
+    public static string ExtractBlank(string reference)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(reference, "#(.+?)#");
+        return m.Success ? m.Groups[1].Value : null;
+    }
 }
