@@ -89,6 +89,14 @@
          <lastmod>2026-12-12</lastmod>
     </url>
     <url>
+         <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Global/CastSpellWindow/</loc>
+         <lastmod>2026-12-12</lastmod>
+    </url>
+    <url>
+         <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Global/CountDown/</loc>
+         <lastmod>2026-12-12</lastmod>
+    </url>
+    <url>
          <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Global/Lobby/</loc>
          <lastmod>2026-12-12</lastmod>
     </url>
@@ -118,6 +126,10 @@
     </url>
     <url>
          <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Global/MainMenu/</loc>
+         <lastmod>2026-12-12</lastmod>
+    </url>
+    <url>
+         <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Global/ModalLayer/</loc>
          <lastmod>2026-12-12</lastmod>
     </url>
     <url>
