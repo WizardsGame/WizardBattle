@@ -1,9 +1,9 @@
 [gd_resource type="Resource" script_class="Fireball" format=3 uid="uid://dikxx7g61tjsp"]
 
-[ext_resource type="Script" uid="uid://rmjvsygkdfdk" path="res://src/scripts/game/magic/Fireball.cs" id="1_h6fv4"]
+[ext_resource type="Script" uid="uid://dluafrkrlhdmy" path="res://src/scripts/game/magic/spells/Fireball.cs" id="1_0rsr6"]
 
 [resource]
-script = ExtResource("1_h6fv4")
+script = ExtResource("1_0rsr6")
 Id = "fireball"
 SpellName = "Огненный шар"
 Type = 1

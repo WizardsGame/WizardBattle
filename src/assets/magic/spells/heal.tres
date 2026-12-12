@@ -1,9 +1,9 @@
 [gd_resource type="Resource" script_class="Heal" format=3 uid="uid://x68yc6bws8x5"]
 
-[ext_resource type="Script" uid="uid://bojnldsaruu86" path="res://src/scripts/game/magic/Heal.cs" id="1_hkety"]
+[ext_resource type="Script" uid="uid://inkd7rk5fh35" path="res://src/scripts/game/magic/spells/Heal.cs" id="1_l313d"]
 
 [resource]
-script = ExtResource("1_hkety")
+script = ExtResource("1_l313d")
 Id = "heal"
 SpellName = "Лечение"
 Type = 0

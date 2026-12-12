@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Punishment" format=3 uid="uid://cdg581570uahc"]
+
+[ext_resource type="Script" uid="uid://dty7cifeslq34" path="res://src/scripts/game/magic/punishments/Punishment.cs" id="1_0lgj2"]
+
+[resource]
+script = ExtResource("1_0lgj2")
+Id = "punishment"
+SpellName = "Наказание"
+Type = 3
+Damage = 10
