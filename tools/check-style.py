@@ -51,9 +51,6 @@ def check(files):
     score = 20 * (total - len(issues)) // total if total else 20
     message = f"Чистота кода — {score}/20. Строк с замечаниями: {len(issues)} из {total}."
     print(message)
-    if os.getenv("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            print(message, file=summary)
     if score <= 14:
         prefix = "::warning::" if os.getenv("GITHUB_ACTIONS") else "Предупреждение: "
         print(prefix + message + " Цель — выше 14/20.")

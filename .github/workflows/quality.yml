@@ -12,28 +12,36 @@ permissions:
 jobs:
   quality:
     name: Build and code quality
-    if: >-
-      (github.actor != 'youreadthis' && github.actor != 'AptemCat') ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.user.login != 'youreadthis' &&
-       github.event.pull_request.user.login != 'AptemCat')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Build game and check changed C# files
+      - name: Build and analyze all C# files
+        id: check
+        continue-on-error: >-
+          (github.actor == 'youreadthis' || github.actor == 'AptemCat') &&
+          (github.event_name != 'pull_request' ||
+           github.event.pull_request.user.login == 'youreadthis' ||
+           github.event.pull_request.user.login == 'AptemCat')
         shell: bash
+        run: bash tools/check-quality.sh --all 2>&1 | tee "$RUNNER_TEMP/quality.log"
+      - name: Show quality report
+        if: always()
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            bash tools/check-quality.sh --base "$BASE"
-          else
-            bash tools/check-quality.sh --all
-          fi
+          CHECK_RESULT: ${{ steps.check.outcome }}
+        run: python3 tools/quality-report.py "$RUNNER_TEMP"
+      - name: Downloadable quality report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/quality.md
+            ${{ runner.temp }}/quality.log
+          if-no-files-found: error
+          retention-days: 30
