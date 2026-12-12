@@ -11,7 +11,6 @@
 [ext_resource type="PackedScene" uid="uid://wptaq3kxu35w" path="res://src/scenes/game/cast_spell_window.tscn" id="8_khimi"]
 [ext_resource type="Shader" uid="uid://bx2ckxp0x1bbh" path="res://src/assets/shaders/blur.gdshader" id="8_picav"]
 [ext_resource type="Script" uid="uid://bctjx2a1nnypt" path="res://src/scripts/game/ModalLayer.cs" id="8_wv4kg"]
-[ext_resource type="Script" uid="uid://b725jcpex5miq" path="res://src/scripts/game/CastSpellWindow.cs" id="11_bfoeh"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_khimi"]
 resource_name = "choose"
@@ -167,7 +166,6 @@ mouse_default_cursor_shape = 8
 [node name="CastSpellWindow" parent="HUD/ModalLayer/CenterContainer" unique_id=904428136 instance=ExtResource("8_khimi")]
 unique_name_in_owner = true
 layout_mode = 2
-script = ExtResource("11_bfoeh")
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=269317906]
 

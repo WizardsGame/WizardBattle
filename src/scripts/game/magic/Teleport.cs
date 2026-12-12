@@ -8,6 +8,8 @@ public partial class Teleport : Magic
 {
     // Значения зададаются в файле ресурса.
 
+    protected override bool AllowsOccupant(Wizard occupant) => occupant == null;
+
     public override bool Cast(CastContext ctx)
     {
         var target = ctx.TargetCell;

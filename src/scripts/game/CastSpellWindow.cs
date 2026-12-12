@@ -1,133 +1,157 @@
-using Godot;
 using System;
 using System.Collections.Generic;
+using Godot;
+using WizardBattle.Game;
+using WizardBattle.Lessons;
 
 public partial class CastSpellWindow : PanelContainer
 {
-	[Signal]
-	public delegate void TimeExpiredEventHandler();
+    public event Action<string, string> Submitted;
+    public event Action Cancelled;
 
-	public event Action SpeakRequested;
+    private CountDown _countDown;
+    private Label _wordLabel;
+    private VBoxContainer _choiceList;
+    private MarginContainer _answerScreen;
+    private Button _backButton;
+    private Button _speakButton;
+    private HFlowContainer _sentenceFlow;
+    private readonly List<LineEdit> _answerInputs = new();
+    private IReadOnlyList<ChallengeView> _challenges;
+    private int _selectedIndex = -1;
 
-	private CountDown _countDown;
-	private Button _speakButton;
-	private HFlowContainer _sentenceFlow;
-	private readonly List<LineEdit> _answerInputs = new();
+    public override void _Ready()
+    {
+        _countDown = GetNode<CountDown>("%CountDown");
+        _wordLabel = GetNode<Label>("%TitleLabel");
+        _choiceList = GetNode<VBoxContainer>("%ChoiceList");
+        _answerScreen = GetNode<MarginContainer>("%AnswerScreen");
+        _backButton = GetNode<Button>("%BackToChoicesButton");
+        _speakButton = GetNode<Button>("%SpeakButton");
+        _sentenceFlow = GetNode<HFlowContainer>("%SentenceFlow");
+        _countDown.Expired += () => Cancelled?.Invoke();
+        GetNode<Button>("%CancelButton").Pressed += () => Cancelled?.Invoke();
+        _backButton.Pressed += ShowChoices;
+        _speakButton.Pressed += Submit;
+    }
 
-	public string SelectedWord { get; private set; } = string.Empty;
-	public IReadOnlyList<string> EnteredWords => _answerInputs.ConvertAll(input => input.Text.Trim());
+    public void ShowChallenges(IReadOnlyList<ChallengeView> challenges, int durationSeconds)
+    {
+        _challenges = challenges;
+        _wordLabel.Text = $"Слово: {challenges[0].Word}";
+        _selectedIndex = -1;
+        _answerInputs.Clear();
+        ClearChildren(_sentenceFlow);
+        ClearChildren(_choiceList);
+        for (int i = 0; i < challenges.Count; i++)
+        {
+            int index = i;
+            var button = new Button
+            {
+                Text = challenges[i].MaskedSentence.Replace(SentenceMarkup.BlankMarker, "____"),
+                Alignment = HorizontalAlignment.Left,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(0, 50)
+            };
+            button.AddThemeFontSizeOverride("font_size", 20);
+            button.Pressed += () => SelectChallenge(index);
+            _choiceList.AddChild(button);
+        }
 
-	public override void _Ready()
-	{
-		_countDown = GetNode<CountDown>("%CountDown");
-		_countDown.Expired += OnTimeExpired;
-		_speakButton = GetNode<Button>("%SpeakButton");
-		_speakButton.Pressed += OnSpeakPressed;
-		_sentenceFlow = GetNode<HFlowContainer>("%SentenceFlow");
-	}
+        ShowChoices();
 
-	public void SetSelectedWord(string word)
-	{
-		SelectedWord = word?.Trim() ?? string.Empty;
-		string sentence = GetSentenceForWord(SelectedWord);
-		ClearSentenceElements();
-		BuildSentenceElements(sentence);
-	}
+        _countDown.DurationSeconds = durationSeconds;
+        _countDown.StartCountdown();
+    }
 
-	private static string GetSentenceForWord(string selectedWord)
-	{
-		// TODO: запросить предложение у сервера, передав selectedWord.
-		return "Here is blank #space1# and another blank #space2# and last blank #space3#.";
-	}
+    public void StopCountdown() => _countDown.StopCountdown();
 
-	private void BuildSentenceElements(string sentence)
-	{
-		int position = 0;
-		while (position < sentence.Length)
-		{
-			if (sentence[position] == '#')
-			{
-				int closingMarker = sentence.IndexOf('#', position + 1);
-				if (closingMarker >= 0)
-				{
-					AddAnswerInput();
-					position = closingMarker + 1;
-					continue;
-				}
-			}
+    private void ShowChoices()
+    {
+        _answerScreen.Hide();
+        _speakButton.Hide();
+        _backButton.Hide();
+        _choiceList.Show();
+        _choiceList.GetChild<Button>(Math.Max(0, _selectedIndex)).GrabFocus();
+    }
 
-			if (char.IsWhiteSpace(sentence[position]))
-			{
-				position++;
-				continue;
-			}
+    private void SelectChallenge(int index)
+    {
+        _choiceList.Hide();
+        _answerScreen.Show();
+        _backButton.Show();
+        _speakButton.Show();
 
-			int tokenEnd = position;
-			while (tokenEnd < sentence.Length && !char.IsWhiteSpace(sentence[tokenEnd]) && sentence[tokenEnd] != '#')
-				tokenEnd++;
+        if (_selectedIndex != index)
+        {
+            _selectedIndex = index;
+            BuildSentence(index);
+        }
 
-			if (tokenEnd == position)
-			{
-				position++;
-				continue;
-			}
+        UpdateSpeakButton();
+        if (_answerInputs.Count > 0) _answerInputs[0].GrabFocus();
+    }
 
-			AddWordLabel(sentence[position..tokenEnd]);
-			position = tokenEnd;
-		}
-	}
+    private void BuildSentence(int index)
+    {
+        _answerInputs.Clear();
+        ClearChildren(_sentenceFlow);
 
-	private void AddWordLabel(string word)
-	{
-		var label = new Label
-		{
-			Text = word,
-			VerticalAlignment = VerticalAlignment.Center
-		};
-		label.AddThemeFontSizeOverride("font_size", 30);
-		_sentenceFlow.AddChild(label);
-	}
+        string[] segments = _challenges[index].MaskedSentence.Split(SentenceMarkup.BlankMarker, StringSplitOptions.None);
+        for (int i = 0; i < segments.Length; i++)
+        {
+            if (i > 0) AddAnswerInput();
+            foreach (var word in segments[i].Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var label = new Label { Text = word, VerticalAlignment = VerticalAlignment.Center };
+                label.AddThemeFontSizeOverride("font_size", 22);
+                _sentenceFlow.AddChild(label);
+            }
+        }
+    }
 
-	private void AddAnswerInput()
-	{
-		var input = new LineEdit
-		{
-			CustomMinimumSize = new Vector2(150, 44),
-			PlaceholderText = "...",
-			Alignment = HorizontalAlignment.Center
-		};
-		input.AddThemeFontSizeOverride("font_size", 30);
-		_answerInputs.Add(input);
-		_sentenceFlow.AddChild(input);
-	}
+    private static void ClearChildren(Node parent)
+    {
+        foreach (var child in parent.GetChildren())
+        {
+            parent.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
 
-	private void ClearSentenceElements()
-	{
-		_answerInputs.Clear();
-		foreach (Node child in _sentenceFlow.GetChildren())
-		{
-			_sentenceFlow.RemoveChild(child);
-			child.QueueFree();
-		}
-	}
+    private void AddAnswerInput()
+    {
+        var input = new LineEdit
+        {
+            CustomMinimumSize = new Vector2(115, 36),
+            PlaceholderText = "…",
+            Alignment = HorizontalAlignment.Center,
+            KeepEditingOnTextSubmit = true
+        };
+        input.AddThemeFontSizeOverride("font_size", 22);
+        input.TextChanged += _ => UpdateSpeakButton();
+        input.TextSubmitted += _ => Submit();
+        _answerInputs.Add(input);
+        _sentenceFlow.AddChild(input);
+    }
 
-	public void StartCountdown()
-	{
-		_countDown.StartCountdown();
-	}
+    private void UpdateSpeakButton() => _speakButton.Disabled = !TryGetSubmission(out _);
 
-	public void StopCountdown()
-	{
-		_countDown.StopCountdown();
-	}
+    private bool TryGetSubmission(out string sentence) => SentenceMarkup.TryFill(
+        _challenges[_selectedIndex].MaskedSentence,
+        _answerInputs.ConvertAll(input => input.Text),
+        out sentence);
 
-	private void OnTimeExpired()
-	{
-		EmitSignal(SignalName.TimeExpired);
-	}
+    private void Submit()
+    {
+        if (!_answerScreen.IsVisibleInTree()) return;
 
-	private void OnSpeakPressed()
-	{
-		SpeakRequested?.Invoke();
-	}
+        if (TryGetSubmission(out var sentence))
+        {
+            Submitted?.Invoke(_challenges[_selectedIndex].ChallengeId, sentence);
+            return;
+        }
+
+        _answerInputs.Find(input => string.IsNullOrWhiteSpace(input.Text) || input.Text.Contains('#'))?.GrabFocus();
+    }
 }

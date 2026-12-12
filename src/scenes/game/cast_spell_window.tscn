@@ -1,46 +1,53 @@
 [gd_scene format=3 uid="uid://wptaq3kxu35w"]
 
 [ext_resource type="PackedScene" uid="uid://ctvlujmlnwi62" path="res://src/scenes/game/hud/count_down.tscn" id="1_count_down"]
+[ext_resource type="Script" path="res://src/scripts/game/CastSpellWindow.cs" id="2_window"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal"]
+content_margin_left = 18.0
+content_margin_top = 16.0
+content_margin_right = 18.0
+content_margin_bottom = 16.0
 bg_color = Color(0.35, 0.35, 0.35, 1)
 
 [node name="CastSpellWindow" type="PanelContainer" unique_id=904428136]
-custom_minimum_size = Vector2(480, 360)
+custom_minimum_size = Vector2(600, 380)
 custom_maximum_size = Vector2(768, -1)
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal")
+script = ExtResource("2_window")
 
 [node name="WindowContent" type="VBoxContainer" parent="." unique_id=616049771]
 layout_mode = 2
+theme_override_constants/separation = 10
 
 [node name="CountDown" parent="WindowContent" unique_id=536158433 instance=ExtResource("1_count_down")]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ContentMargin" type="MarginContainer" parent="WindowContent" unique_id=616049772]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 16
-
-[node name="Content" type="VBoxContainer" parent="WindowContent/ContentMargin" unique_id=107743289]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="ModalHeader" type="HBoxContainer" parent="WindowContent/ContentMargin/Content" unique_id=416160459]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="TitleLabel" type="Label" parent="WindowContent/ContentMargin/Content/ModalHeader" unique_id=597002020]
+[node name="TitleLabel" type="Label" parent="WindowContent" unique_id=597002020]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-text = "Впишите слово в пропуск"
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 20
+text = "Слово"
+autowrap_mode = 3
 
-[node name="SentenceFlow" type="HFlowContainer" parent="WindowContent/ContentMargin/Content" unique_id=597002021]
+[node name="ChoiceList" type="VBoxContainer" parent="WindowContent"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="AnswerScreen" type="MarginContainer" parent="WindowContent"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 8
+
+[node name="SentenceFlow" type="HFlowContainer" parent="WindowContent/AnswerScreen" unique_id=597002021]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -49,11 +56,32 @@ alignment = 1
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 10
 
-[node name="SpeakButtonRow" type="HBoxContainer" parent="WindowContent/ContentMargin/Content" unique_id=597002022]
+[node name="Actions" type="HBoxContainer" parent="WindowContent" unique_id=597002022]
 layout_mode = 2
+theme_override_constants/separation = 8
 alignment = 2
 
-[node name="SpeakButton" type="Button" parent="WindowContent/ContentMargin/Content/SpeakButtonRow" unique_id=597002023]
+[node name="BackToChoicesButton" type="Button" parent="WindowContent/Actions"]
 unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(132, 50)
 layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "К вариантам"
+
+[node name="CancelButton" type="Button" parent="WindowContent/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(132, 50)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Отмена"
+
+[node name="SpeakButton" type="Button" parent="WindowContent/Actions" unique_id=597002023]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+disabled = true
 text = "Произнести"

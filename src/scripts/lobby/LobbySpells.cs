@@ -91,10 +91,6 @@ public partial class LobbySpells : CanvasLayer
     {
         if (_continueButton.Disabled) return;
 
-        GD.Print($"[LobbySpells] _selectedSpells: {_selectedSpells.Count}");
-        foreach (var (s, id) in _selectedSpells)
-            GD.Print($"  \"{s}\" → {id}");
-
         SaveAssignments();
         ChangeScene(ContinueScenePath);
     }

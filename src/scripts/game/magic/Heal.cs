@@ -8,6 +8,9 @@ public partial class Heal : Magic
     [Export] public int HealAmount { get; set; } = 30;
     // Значения зададаются в файле ресурса.
 
+    protected override bool CanTargetSelf => true;
+    protected override bool AllowsOccupant(Wizard occupant) => occupant != null;
+
     public override bool Cast(CastContext ctx)
     {
         if (ctx.TargetWizard == null)

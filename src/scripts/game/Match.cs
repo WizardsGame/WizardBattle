@@ -13,12 +13,14 @@ public enum InputMode
 {
     Default, // Ожидание выбора
     WizardPlayerSelected, // Игрок выбрал себя, ждём клетку куда переместиться
-    SelectWordForSpell,   // ждём выбор слова из инвентаря
     CastingSpell // Выбрано заклинание, ждём цель заклинания
 }
 
 public partial class Match : Node2D
 {
+    // TODO: заменить тестовое количество экземпляров правилами спавна слов.
+    private const int PickupCopiesPerWord = 5;
+
     [Export]
     public MapView World { get; set; }
 
@@ -49,11 +51,14 @@ public partial class Match : Node2D
     private SubViewport _worldViewport;
     private Camera2D _arenaCamera;
     private Vector2 _lastArenaViewportSize = Vector2.Zero;
-    private string _pendingReference;   // эталон, для которого ждём ввод
-    private string _pendingSpellId;     // spellId выбранного заклинания
-    private HashSet<Vector2I> _highlightedTargets = new();
-    private ChallengePopup _challengePopup;
+    private MatchLeftPanel _leftPanel;
+    private ModalLayer _castModal;
+    private CastResolver _castResolver;
+    private string _pendingWord;
     private Vector2I? _pendingTargetCell;
+    private int _castDurationSeconds;
+    private readonly Dictionary<Vector2I, WordPickup> _pickups = new();
+    private readonly SortedSet<string> _inventory = new(StringComparer.Ordinal);
 
     //-------------------------------------------------------------
     public override void _Ready()
@@ -80,37 +85,23 @@ public partial class Match : Node2D
 
             LoadWizards();
 
-            _leftPanel = GetNodeOrNull<MatchLeftPanel>("%LeftPanel");
-            if (_leftPanel != null)
-            {
-                _leftPanel.InventoryWordSelected += OnInventoryWordSelected;
-                //_leftPanel.MovementRequested += OnMovementRequested;
-                //_leftPanel.SpellRequested += OnSpellRequested;
-            }
+            _leftPanel = GetNode<MatchLeftPanel>("%LeftPanel");
+            _leftPanel.MovementRequested += OnMovementRequested;
+            _leftPanel.SpellRequested += OnSpellRequested;
+            UpdateHealth();
 
-            var popupScene = GD.Load<PackedScene>("res://src/scenes/game/hud/challenge_popup.tscn");
-            _challengePopup = popupScene.Instantiate<ChallengePopup>();
-            AddChild(_challengePopup);
-            _challengePopup.Submitted += OnAnswerSubmitted;
-            _challengePopup.Cancelled += OnAnswerCancelled;
-            _challengePopup.HideChallenge();    // по умолчанию скрыт
+            _castModal = GetNode<ModalLayer>("HUD/ModalLayer");
+            _castModal.Submitted += OnAnswerSubmitted;
+            _castModal.Cancelled += OnAnswerCancelled;
 
-            if (Registry == null)
-            {
-                GD.PushError("Match: Registry не назначен в инспекторе!");
-            }
-            else
+            var session = GetNode<GameSession>("/root/GameSession");
+            _castDurationSeconds = session.MatchSettings?.TimeToWrite ?? session.Settings.TimeToWrite;
+            if (session.IsHost && session.Lesson is { } lesson && Registry != null && _wizardPlayer != null)
             {
                 Registry.Build();
-                if (Registry.All == null || Registry.All.Count == 0)
-                    GD.PushError("Match: Registry пуст после Build().");
-                else
-                    GD.Print($"[Match] Registry содержит {Registry.All.Count} заклинаний.");
+                _castResolver = new CastResolver(lesson, Registry);
+                SpawnPickups(lesson);
             }
-
-            SpawnPickups();
-            RefreshInventory();   // пустой инвентарь
-            LogSpawnedPickups();  // временно
         }
         catch (Exception exception)
         {
@@ -156,7 +147,7 @@ public partial class Match : Node2D
 
     private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
     {
-        if (CurrentMap == null)
+        if (CurrentMap == null || _castModal?.Visible == true)
             return;
 
         GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
@@ -171,7 +162,7 @@ public partial class Match : Node2D
 
     public override void _Input(InputEvent @event)
     {
-        if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
+        if (_castModal?.Visible == true || @event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
             mouseButton.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown) ||
             _worldViewportContainer == null ||
             !_worldViewportContainer.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
@@ -186,29 +177,6 @@ public partial class Match : Node2D
         float zoomFactor = mouseButton.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f;
         float zoom = Mathf.Clamp(playerCamera.Zoom.X * zoomFactor, 0.5f, 4f);
         playerCamera.Zoom = new Vector2(zoom, zoom);
-    }
-
-    private MatchLeftPanel _leftPanel;
-
-    private CastRequest? _pendingRequest;
-
-    // Данные задания, которые видит клиент.
-    public void SetChallenge(ChallengeView challenge)
-    {
-        // Пока храним только id и маску; при касте клиент пришлёт CastRequest.
-        _currentChallenge = challenge;
-    }
-
-    private ChallengeView? _currentChallenge;
-
-    // Клиент восстановил предложение и выбрал цель — отправляем на хост.
-    public void BeginCast(CastRequest request)
-    {
-        if (_wizardPlayer == null) return;
-
-        _pendingRequest = request;
-        _selectedWizard = _wizardPlayer;
-        ChangeInputMode(InputMode.CastingSpell);
     }
 
     private void HandleLeftMouseClick(Vector2I clickedCell)
@@ -246,161 +214,49 @@ public partial class Match : Node2D
                 break;
 
             case InputMode.CastingSpell:
+                var challenges = _castResolver.Offer(_pendingWord);
+                if (challenges.Count == 0)
                 {
-                    if (_selectedWizard == null || _pendingSpellId == null) break;
-                    if (!_highlightedTargets.Contains(clickedCell))
-                    {
-                        GD.Print($"HandleLeftMouseClick: клетка ({clickedCell.X},{clickedCell.Y}) вне зоны — отклонено.");
-                        break;
-                    }
-
-                    // Запоминаем цель, показываем попап; каст — после ввода.
-                    _pendingTargetCell = clickedCell;
-
-                    var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
-                    var masked = lesson?.GetMaskedSentence(_pendingReference) ?? _pendingReference;
-                    _challengePopup?.ShowChallenge(masked);
-
-                    // Режим не меняем — ждём Submitted/Cancelled.
+                    ChangeInputMode(InputMode.Default);
+                    _leftPanel.SetCastStatus("Для этого слова нет задания.");
                     break;
                 }
+
+                _pendingTargetCell = clickedCell;
+                _castModal.ShowModal(challenges, _castDurationSeconds);
+                break;
         }
-    }
-
-    private CastResult HandleCast(CastRequest request)
-    {
-        // 1. Задание должно быть выдано этому игроку.
-        var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
-        if (lesson == null)
-            return CastResult.ConfigurationError();
-
-        var reference = lesson.GetReference(request.ChallengeId); // эталон с #...#, неизменяемый
-        if (reference == null)
-        {
-            GD.PushError($"HandleCast: ChallengeId \"{request.ChallengeId}\" не найден.");
-            return CastResult.ConfigurationError();
-        }
-
-        var correctForm = SessionLesson.ExtractBlank(reference);   // только хост
-        if (correctForm == null) return CastResult.ConfigurationError();
-
-        GD.Print($"[HandleCast] submitted=\"{request.SubmittedSentence}\", correctForm=\"{correctForm}\"");
-        bool correct = string.Equals(request.SubmittedSentence, correctForm, StringComparison.Ordinal);
-        GD.Print($"[HandleCast] correct={correct}");
-
-        // 2. Ответ неверный — наказание, без каста.
-        if (!correct)
-        {
-            var punishment = Registry?.RandomPunishment();
-            if (punishment == null)
-            {
-                GD.PushError("HandleCast: нет наказаний в реестре.");
-                return CastResult.ConfigurationError();
-            }
-
-            var miscastCtx = BuildCastContext(_selectedWizard, request.TargetCell);
-            punishment.Cast(miscastCtx);
-            GD.Print($"HandleCast: мискаст — наказание \"{punishment.Id}\".");
-            return CastResult.Miscast(punishment.Id);
-        }
-
-        // 3. Ответ верный — ищем заклинание по id из урока.
-        var spellId = lesson.GetSpellId(request.ChallengeId);
-        GD.Print($"[HandleCast] Registry is null: {Registry == null}");
-        GD.Print($"[HandleCast] Registry.All is null: {Registry?.All == null}");
-        GD.Print($"[HandleCast] spellId: \"{spellId}\"");
-        var spell = Registry?.Get(spellId);
-        if (spell == null)
-        {
-            GD.PushError($"HandleCast: заклинание \"{spellId}\" не найдено в реестре (ChallengeId \"{request.ChallengeId}\").");
-            return CastResult.ConfigurationError();
-        }
-
-        // 4. Проверка допустимости цели — до применения эффекта.
-        if (!_highlightedTargets.Contains(request.TargetCell))
-        {
-            GD.Print($"HandleCast: клетка ({request.TargetCell.X},{request.TargetCell.Y}) вне зоны видимости — отклонено.");
-            return CastResult.Rejected(spell.Id);
-        }
-
-        // 5. Применение эффекта
-        var ctx = BuildCastContext(_selectedWizard, request.TargetCell);
-        bool applied = spell.Cast(ctx);
-
-        return applied ? CastResult.Applied(spell.Id) : CastResult.Rejected(spell.Id);
-    }
-
-    private void OnInventoryWordSelected(string spellId, string spellName)
-    {
-        // Реагируем только в режиме выбора слова.
-        if (_inputMode != InputMode.SelectWordForSpell) return;
-        if (_selectedWizard == null) return;
-
-        var spell = Registry?.Get(spellId);
-        if (spell == null)
-        {
-            GD.PushError($"Match: заклинание \"{spellId}\" не найдено.");
-            ChangeInputMode(InputMode.Default);
-            return;
-        }
-
-        var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
-        var challenge = lesson?.GetChallengeBySpellId(spellId);
-        if (challenge == null)
-        {
-            GD.PushError($"Match: нет задания для \"{spellId}\".");
-            ChangeInputMode(InputMode.Default);
-            return;
-        }
-
-        _pendingReference = challenge.Value.Reference;
-        _pendingSpellId = spellId;
-
-        // Подсветка целей.
-        var ctx = BuildCastContext(_selectedWizard, _selectedWizard.CurPosition);
-        var targets = spell.GetTargets(ctx);
-        foreach (var w in _wizards) targets.Remove(w.CurPosition);
-
-        _highlightedTargets = new HashSet<Vector2I>(targets.Keys);
-        World.ShowHighlight(targets);
-
-        ChangeInputMode(InputMode.CastingSpell);
     }
 
     private void OnMovementRequested()
     {
-        // Кнопка «Движение» — вход в режим выбора клетки для перемещения.
-        if (_wizardPlayer == null) return;
+        if (_wizardPlayer == null || _castModal.Visible) return;
+        _leftPanel.SetCastStatus(string.Empty);
         BeginWizardSelection(_wizardPlayer);
     }
 
-    private void OnSpellRequested()
+    private void OnSpellRequested(string word)
     {
-        if (_wizardPlayer == null) return;
-        _selectedWizard = _wizardPlayer;
-        ChangeInputMode(InputMode.SelectWordForSpell);
-        GD.Print("Match: выберите слово из инвентаря.");
+        if (_wizardPlayer == null || _castResolver == null || _castModal.Visible || !_inventory.Contains(word))
+            return;
+
+        ChangeInputMode(InputMode.CastingSpell);
+        _pendingWord = word;
+        _leftPanel.SetCastStatus("Выберите клетку для заклинания.");
     }
 
-    private CastContext BuildCastContext(Wizard caster, Vector2I targetCell)
+    private Wizard FindWizardAt(Vector2I cell) =>
+        _wizardPlayer.CurPosition == cell ? _wizardPlayer : _wizards.Find(wizard => wizard.CurPosition == cell);
+
+    private CastContext BuildCastContext(Vector2I targetCell) => new()
     {
-        Wizard targetWizard =
-            targetCell == _wizardPlayer.CurPosition ? _wizardPlayer :
-            _wizards.Find(w => w.CurPosition == targetCell);
-
-        return new CastContext
-        {
-            Caster = caster,
-            TargetCell = targetCell,
-            TargetWizard = targetWizard,
-            Map = CurrentMap,
-            Ground = World.Ground,
-            WorldRoot = World
-        };
-    }
-
-    private bool InBounds(Vector2I c) =>
-        c.X >= 0 && c.Y >= 0 && c.X < CurrentMap.Width && c.Y < CurrentMap.Height;
+        Caster = _wizardPlayer,
+        TargetCell = targetCell,
+        TargetWizard = FindWizardAt(targetCell),
+        Map = CurrentMap,
+        Ground = World.Ground,
+        FindWizardAt = FindWizardAt
+    };
 
     private void BeginWizardSelection(WizardPlayer wizard)
     {
@@ -426,15 +282,17 @@ public partial class Match : Node2D
 
     private void ChangeInputMode(InputMode nextMode)
     {
-        if (_inputMode == InputMode.WizardPlayerSelected ||
-            _inputMode == InputMode.CastingSpell)
-        {
+        if (_inputMode == InputMode.WizardPlayerSelected)
             World?.ClearSelectionHighlights();
-            _highlightedTargets.Clear();
-        }
 
-        if (_inputMode == InputMode.CastingSpell && nextMode == InputMode.Default)
-            _challengePopup?.HideChallenge();
+        if (_inputMode == InputMode.CastingSpell)
+        {
+            _castModal?.HideModal();
+            _castResolver?.ClearOffer();
+            _pendingWord = null;
+            _pendingTargetCell = null;
+            _leftPanel?.SetCastStatus(string.Empty);
+        }
 
         _inputMode = nextMode;
         if (nextMode == InputMode.Default)
@@ -474,134 +332,87 @@ public partial class Match : Node2D
         }
     }
 
-    private readonly List<WordPickup> _pickups = new();
-    private readonly List<WordPickup> _collected = new();   // собранные
-
-    private void SpawnPickups()
+    private void SpawnPickups(SessionLesson lesson)
     {
-        var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
-        if (lesson == null) return;
-
-        var parent = World?.GetNodeOrNull<Node>("Pickups");
-        if (parent == null) { GD.PushError("Match: нет World/Pickups."); return; }
-
-        var occupied = new HashSet<Vector2I> { _wizardPlayer.CurPosition };
-        foreach (var w in _wizards) occupied.Add(w.CurPosition);
-
-        foreach (var (spellId, spell) in Registry.All)
+        var parent = World.GetNode<Node2D>("Pickups");
+        var freeCells = new List<Vector2I>();
+        for (int y = 0; y < CurrentMap.Height; y++)
         {
-            var challenge = lesson.GetChallengeBySpellId(spellId);
-            if (challenge == null) continue;
-
-            var cell = FindFreeCell(occupied);
-            if (cell == null) { GD.PushWarning($"Нет клетки для \"{spell.SpellName}\"."); continue; }
-
-            var pickup = new WordPickup();
-            pickup.Setup(spellId, spell.SpellName, challenge.Value.Word, cell.Value, World.Ground);
-            parent.AddChild(pickup);
-            _pickups.Add(pickup);
-            occupied.Add(cell.Value);
+            for (int x = 0; x < CurrentMap.Width; x++)
+            {
+                var cell = new Vector2I(x, y);
+                if (CurrentMap.Cells[x, y].IsWalkable && FindWizardAt(cell) == null)
+                    freeCells.Add(cell);
+            }
         }
-    }
 
-    private Vector2I? FindFreeCell(HashSet<Vector2I> occupied)
-    {
-        for (int i = 0; i < 500; i++)
+        var cells = freeCells.ToArray();
+        Random.Shared.Shuffle(cells.AsSpan());
+        var words = lesson.SentencesByWord
+            .Where(entry => entry.Value.Any(lesson.SpellIdBySentence.ContainsKey))
+            .Select(entry => entry.Key)
+            .ToArray();
+
+        int index = 0;
+        for (int copy = 0; copy < PickupCopiesPerWord; copy++)
         {
-            var pos = new Vector2I(
-                GD.RandRange(0, CurrentMap.Width - 1),
-                GD.RandRange(0, CurrentMap.Height - 1));
-            if (!CurrentMap.IsWithinBoundary(pos)) continue;
-            if (!CurrentMap.Cells[pos.X, pos.Y].IsWalkable) continue;
-            if (occupied.Contains(pos)) continue;
-            return pos;
+            foreach (var word in words)
+            {
+                if (index == cells.Length)
+                {
+                    GD.PushWarning("На карте не хватило свободных клеток для всех экземпляров слов.");
+                    return;
+                }
+
+                var cell = cells[index++];
+                var pickup = new WordPickup();
+                parent.AddChild(pickup);
+                pickup.Setup(word, cell, World.Ground);
+                _pickups.Add(cell, pickup);
+            }
         }
-        return null;
     }
 
     private void TryCollectPickupAt(Vector2I cell)
     {
-        var pickup = _pickups.Find(p => !p.Collected && p.CurPosition == cell);
-        if (pickup == null) return;
+        if (!_pickups.TryGetValue(cell, out var pickup) || !_inventory.Add(pickup.Word)) return;
 
-        pickup.Collect();
-        _collected.Add(pickup);
-        RefreshInventory();
-        GD.Print($"Подобрано: {pickup.SpellName} (слово: {pickup.Word})");
+        _pickups.Remove(cell);
+        pickup.QueueFree();
+        _leftPanel.SetWords(_inventory);
     }
 
-    private void RefreshInventory()
+    private void OnAnswerSubmitted(string challengeId, string sentence)
     {
-        _leftPanel?.SetWords(_collected.Select(p => (p.SpellId, p.SpellName)));
-    }
-
-    //временно
-    private void LogSpawnedPickups()
-    {
-        if (_pickups.Count == 0)
-        {
-            GD.PushWarning("Match: ни один пикап не заспавнен.");
-            return;
-        }
-
-        GD.Print($"[Match] Заспавнено пикапов: {_pickups.Count}");
-        foreach (var p in _pickups)
-        {
-            GD.Print($"  \"{p.SpellName}\" (spellId: {p.SpellId}, word: \"{p.Word}\") → клетка ({p.CurPosition.X}, {p.CurPosition.Y})");
-        }
-    }
-
-    private void ConsumeSpell(string spellId)
-    {
-        if (string.IsNullOrEmpty(spellId)) return;
-
-        var pickup = _collected.Find(p => p.SpellId == spellId);
-        if (pickup == null)
-        {
-            GD.Print($"ConsumeSpell: \"{spellId}\" не найден в собранных — пропуск.");
-            return;
-        }
-
-        _collected.Remove(pickup);
-        RefreshInventory();
-        GD.Print($"Заклинание \"{pickup.SpellName}\" удалено из инвентаря.");
-    }
-
-    private void OnAnswerSubmitted(string submittedForm)
-    {
-        if (_pendingReference == null || _pendingSpellId == null || _pendingTargetCell == null)
+        if (_inputMode != InputMode.CastingSpell || _pendingTargetCell is not { } target ||
+            _pendingWord == null || !_inventory.Contains(_pendingWord))
             return;
 
-        var reference = _pendingReference;
-        var spellId = _pendingSpellId;
-        var targetCell = _pendingTargetCell.Value;
-        _pendingReference = null;
-        _pendingSpellId = null;
-        _pendingTargetCell = null;
-
-        var request = new CastRequest(reference, submittedForm, targetCell);
-        var result = HandleCast(request);
-
-        GD.Print($"CastResult: {result.Outcome}, spellId = {result.SpellId ?? "<none>"}");
-
-        if (result.Outcome == CastOutcome.Applied || result.Outcome == CastOutcome.Miscast)
+        var result = _castResolver.Submit(new CastRequest(challengeId, sentence, target), BuildCastContext(target));
+        if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
         {
-            var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
-            var usedSpellId = lesson?.GetSpellId(request.ChallengeId);
-            if (!string.IsNullOrEmpty(usedSpellId))
-                ConsumeSpell(usedSpellId);
+            _inventory.Remove(_pendingWord);
+            _leftPanel.SetWords(_inventory);
         }
+        if (result.Outcome == CastOutcome.Applied)
+            TryCollectPickupAt(_wizardPlayer.CurPosition);
 
         ChangeInputMode(InputMode.Default);
+        UpdateHealth();
+        _leftPanel.SetCastStatus(result.Outcome switch
+        {
+            CastOutcome.Applied => "Заклинание применено.",
+            CastOutcome.Miscast => "Ответ неверный. Сработало наказание.",
+            CastOutcome.Rejected => "Заклинание нельзя применить к этой цели.",
+            _ => "Не удалось применить заклинание. Проверьте настройки урока."
+        });
     }
 
-    private void OnAnswerCancelled()
+    private void OnAnswerCancelled() => ChangeInputMode(InputMode.Default);
+
+    private void UpdateHealth()
     {
-        _pendingReference = null;
-        _pendingSpellId = null;
-        _pendingTargetCell = null;
-        ChangeInputMode(InputMode.Default);
+        if (_wizardPlayer != null)
+            _leftPanel.SetHealth(_wizardPlayer.Health, _wizardPlayer.MaxHealth);
     }
-
-
 }

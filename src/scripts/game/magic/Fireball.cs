@@ -1,18 +1,10 @@
 using Godot;
-using System.Collections.Generic;
 
 namespace WizardBattle.Game;
 
 [GlobalClass]
 public partial class Fireball : Magic
 {
-    // Значения зададаются в файле ресурса.
-
-    public override Dictionary<Vector2I, int> GetTargets(CastContext ctx)
-    {
-        return base.GetTargets(ctx);   // манхэттен-радиус из Magic
-    }
-
     public override bool Cast(CastContext ctx)
     {
         if (!ctx.InBounds(ctx.TargetCell))
@@ -39,7 +31,7 @@ public partial class Fireball : Magic
                 !HasLineOfSight(ctx, ctx.TargetCell, pos))
                     continue;
 
-                var target = FindWizardAt(ctx, pos);
+                var target = ctx.FindWizardAt(pos);
                 if (target == null) continue;
 
                 target.TakeDamage(Damage);
@@ -54,18 +46,5 @@ public partial class Fireball : Magic
         }
 
         return hitCount > 0;   // применено, только если кого-то задело
-    }
-
-    private static Wizard FindWizardAt(CastContext ctx, Vector2I pos)
-    {
-        if (ctx.WorldRoot == null) return null;
-
-        // Ищем Wizard среди детей WorldRoot
-        var wizards = ctx.WorldRoot.GetNodeOrNull<Node>("%Wizards") ?? ctx.WorldRoot;
-        foreach (var child in wizards.GetChildren())
-            if (child is Wizard w && w.CurPosition == pos)
-                return w;
-
-        return null;
     }
 }

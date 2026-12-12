@@ -10,7 +10,7 @@ public enum CastOutcome
     ConfigurationError   // задание или заклинание не найдено — без наказания
 }
 
-public readonly record struct ChallengeView(string ChallengeId, string MaskedSentence);
+public readonly record struct ChallengeView(string ChallengeId, string Word, string MaskedSentence);
 
 public readonly record struct CastRequest(string ChallengeId, string SubmittedSentence, Vector2I TargetCell);
 

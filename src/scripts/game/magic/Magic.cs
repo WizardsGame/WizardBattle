@@ -27,8 +27,10 @@ public abstract partial class Magic : Resource
 
     public abstract bool Cast(CastContext ctx);
 
-    // Клетки, которые заклинание может выбрать целью.
-    // По умолчанию — манхэттен-радиус Range, проходимые, не занятые.
+    protected virtual bool CanTargetSelf => false;
+    protected virtual bool AllowsOccupant(Wizard occupant) => true;
+
+    // Учитываем дальность, видимость и требования конкретного эффекта к цели.
     public virtual Dictionary<Vector2I, int> GetTargets(CastContext ctx)
     {
         var result = new Dictionary<Vector2I, int>();
@@ -41,13 +43,13 @@ public abstract partial class Magic : Resource
             for (int dx = -Range; dx <= Range; dx++)
             {
                 int dist = Math.Abs(dx) + Math.Abs(dy);
-                if (dist == 0 || dist > Range) continue;
+                if (dist > Range || (dist == 0 && !CanTargetSelf)) continue;
 
                 var pos = origin + new Vector2I(dx, dy);
                 if (!ctx.InBounds(pos)) continue;
 
                 var cell = ctx.Map.Cells[pos.X, pos.Y];
-                if (!cell.IsWalkable) continue;
+                if (!cell.IsWalkable || !AllowsOccupant(ctx.FindWizardAt(pos))) continue;
 
                 if (!IgnoresLineOfSight && !HasLineOfSight(ctx, origin, pos)) continue;
                 result[pos] = dist;
