@@ -84,8 +84,8 @@ public partial class Match : Node2D
             if (_leftPanel != null)
             {
                 _leftPanel.InventoryWordSelected += OnInventoryWordSelected;
-                _leftPanel.MovementRequested += OnMovementRequested;
-                _leftPanel.SpellRequested += OnSpellRequested;
+                //_leftPanel.MovementRequested += OnMovementRequested;
+                //_leftPanel.SpellRequested += OnSpellRequested;
             }
 
             var popupScene = GD.Load<PackedScene>("res://src/scenes/game/hud/challenge_popup.tscn");

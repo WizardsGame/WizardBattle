@@ -10,9 +10,12 @@ public partial class MatchLeftPanel : PanelContainer
     private VBoxContainer _inventoryList;
     private ProgressBar _healthBar;
     private Label _healthText;
+    private ModalLayer _modalLayer;
     private ButtonGroup _inventoryButtonGroup = new();
-    public event Action MovementRequested;
-    public event Action SpellRequested;
+
+    private Button _movementButton;
+    private Button _spellButton;
+    private string _selectedWord;
 
     public override void _Ready()
     {
@@ -20,9 +23,16 @@ public partial class MatchLeftPanel : PanelContainer
         _inventoryList = GetNode<VBoxContainer>("%InventoryList");
         _healthBar = GetNode<ProgressBar>("%HealthBar");
         _healthText = GetNode<Label>("%HealthText");
+        _modalLayer = GetNode<ModalLayer>("../../../ModalLayer");
+        _movementButton = GetNode<Button>("%MovementButton");
+        _spellButton = GetNode<Button>("%SpellButton");
 
-        GetNode<Button>("%MovementButton").Pressed += () => MovementRequested?.Invoke();
-        GetNode<Button>("%SpellButton").Pressed += () => SpellRequested?.Invoke();
+
+        //_movementButton.Pressed += () => MovementRequested?.Invoke();
+        _spellButton.Pressed += OnSpellButtonPressed;
+
+        for (int i = 1; i <= 20; i++)
+            AddWord($"слово{i}");
     }
 
     public void SetHealth(double current, double maximum)
@@ -70,8 +80,18 @@ public partial class MatchLeftPanel : PanelContainer
 
     private void OnInventoryWordPressed(string word)
     {
-        var spellId = _spellIdByText.TryGetValue(word, out var id) ? id : null;
-        if (spellId == null) return;
-        InventoryWordSelected?.Invoke(spellId, word);
+        _selectedWord = word;
+        GD.Print($"выбрано слово {word}");
+    }
+
+    private void OnSpellButtonPressed()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedWord))
+        {
+            GD.Print("Сначала выберите слово в инвентаре.");
+            return;
+        }
+
+        _modalLayer.ShowModal(_selectedWord);
     }
 }
