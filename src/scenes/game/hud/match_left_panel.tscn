@@ -10,6 +10,8 @@ bg_color = Color(0.18, 0.72, 0.24, 1)
 
 [node name="LeftPanel" type="PanelContainer" unique_id=619976736]
 custom_minimum_size = Vector2(220, 0)
+custom_maximum_size = Vector2(400, -1)
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2

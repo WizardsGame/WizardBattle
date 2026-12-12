@@ -12,8 +12,8 @@ public partial class MatchLeftPanel : PanelContainer
     private ModalLayer _modalLayer;
     private ButtonGroup _inventoryButtonGroup = new();
 
-    public event Action<string> InventoryWordSelected;
-    public event Action MovementRequested;
+    private Button _movementButton;
+    private Button _spellButton;
 
     public override void _Ready()
     {
@@ -22,9 +22,12 @@ public partial class MatchLeftPanel : PanelContainer
         _healthBar = GetNode<ProgressBar>("%HealthBar");
         _healthText = GetNode<Label>("%HealthText");
         _modalLayer = GetNode<ModalLayer>("../../../ModalLayer");
+        _movementButton = GetNode<Button>("%MovementButton");
+        _spellButton = GetNode<Button>("%SpellButton");
 
-        GetNode<Button>("%MovementButton").Pressed += () => MovementRequested?.Invoke();
-        GetNode<Button>("%SpellButton").Pressed += () => _modalLayer.Visible = true;
+
+        //_movementButton.Pressed += () => MovementRequested?.Invoke();
+        _spellButton.Pressed += () => _modalLayer.Visible = true;
 
         for (int i = 1; i <= 20; i++)
             AddWord($"слово{i}");
@@ -59,6 +62,5 @@ public partial class MatchLeftPanel : PanelContainer
     private void OnInventoryWordPressed(string word)
     {
         GD.Print($"выбрано слово {word}");
-        InventoryWordSelected?.Invoke(word);
     }
 }
