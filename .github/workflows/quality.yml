@@ -24,10 +24,10 @@ jobs:
       - name: Build and analyze all C# files
         id: check
         continue-on-error: >-
-          (github.actor == 'youreadthis' || github.actor == 'AptemCat') &&
+          ${{ (github.actor == 'youreadthis' || github.actor == 'AptemCat') &&
           (github.event_name != 'pull_request' ||
            github.event.pull_request.user.login == 'youreadthis' ||
-           github.event.pull_request.user.login == 'AptemCat')
+           github.event.pull_request.user.login == 'AptemCat') }}
         shell: bash
         run: bash tools/check-quality.sh --all 2>&1 | tee "$RUNNER_TEMP/quality.log"
       - name: Show quality report
