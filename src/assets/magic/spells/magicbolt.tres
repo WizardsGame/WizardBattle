@@ -1,12 +1,12 @@
 [gd_resource type="Resource" script_class="MagicBolt" format=3 uid="uid://l7jgo455d5d7"]
 
-[ext_resource type="Script" uid="uid://b2emprglufwrk" path="res://src/scripts/game/magic/MagicBolt.cs" id="1_8lv7n"]
+[ext_resource type="Script" uid="uid://0a3ho6p6k7t7" path="res://src/scripts/game/magic/spells/MagicBolt.cs" id="1_ham1q"]
 
 [resource]
-script = ExtResource("1_8lv7n")
+script = ExtResource("1_ham1q")
 Id = "magicbolt"
 SpellName = "Магический выстрел"
 Type = 1
-Damage = 15
+Damage = 10
 Range = 5
 metadata/_custom_type_script = "uid://b2emprglufwrk"

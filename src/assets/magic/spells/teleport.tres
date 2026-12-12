@@ -1,11 +1,12 @@
 [gd_resource type="Resource" script_class="Teleport" format=3 uid="uid://b81yvlsvs7ub4"]
 
-[ext_resource type="Script" uid="uid://cqudqwkyg4wss" path="res://src/scripts/game/magic/Teleport.cs" id="1_3wlfo"]
+[ext_resource type="Script" uid="uid://bemx5713a40dv" path="res://src/scripts/game/magic/spells/Teleport.cs" id="1_nxthp"]
 
 [resource]
-script = ExtResource("1_3wlfo")
+script = ExtResource("1_nxthp")
 Id = "teleport"
 SpellName = "Телепорт"
+Type = 0
 Range = 5
 IgnoresLineOfSight = true
 metadata/_custom_type_script = "uid://cqudqwkyg4wss"
