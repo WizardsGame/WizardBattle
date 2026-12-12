@@ -3,23 +3,23 @@ using System;
 
 public partial class LobbyWordSentence : PanelContainer
 {
-	public event Action RemoveRequested;
+    public event Action RemoveRequested;
 
-	public override void _Ready()
-	{
-		var sentenceRemoveButton = GetNode<Button>("%SentenceRemoveButton");
+    public override void _Ready()
+    {
+        var sentenceRemoveButton = GetNode<Button>("%SentenceRemoveButton");
 
-		sentenceRemoveButton.Pressed += OnSentenceRemoveButtonPressed;
-	}
+        sentenceRemoveButton.Pressed += OnSentenceRemoveButtonPressed;
+    }
 
-	public void SetSentence(string text)
-	{
-		var label = GetNode<Label>("%SentenceLabel");
-		label.Text = text;
-	}
+    public void SetSentence(string text)
+    {
+        var label = GetNode<Label>("%SentenceLabel");
+        label.Text = text;
+    }
 
-	private void OnSentenceRemoveButtonPressed()
-	{
-		RemoveRequested?.Invoke();
-	}
+    private void OnSentenceRemoveButtonPressed()
+    {
+        RemoveRequested?.Invoke();
+    }
 }

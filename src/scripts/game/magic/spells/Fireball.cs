@@ -6,15 +6,15 @@ namespace WizardBattle.Game;
 [GlobalClass]
 public partial class Fireball : Magic
 {
-	// Значения зададаются в файле ресурса.
+    // Значения зададаются в файле ресурса.
 
-	public override Dictionary<Vector2I, int> GetTargets(CastContext ctx)
-		{
-			return base.GetTargets(ctx);   // манхэттен-радиус из Magic
-		}
+    public override Dictionary<Vector2I, int> GetTargets(CastContext ctx)
+    {
+        return base.GetTargets(ctx);   // манхэттен-радиус из Magic
+    }
 
-	public override bool Cast(CastContext ctx)
-	{
+    public override bool Cast(CastContext ctx)
+    {
         if (!ctx.InBounds(ctx.TargetCell))
         {
             GD.Print("Fireball: цель вне карты.");
@@ -22,22 +22,22 @@ public partial class Fireball : Magic
         }
 
         int hitCount = 0;
-		int r = AreaRadius;
+        int r = AreaRadius;
 
-		for (int dy = -r; dy <= r; dy++)
-		{
-			for (int dx = -r; dx <= r; dx++)
+        for (int dy = -r; dy <= r; dy++)
+        {
+            for (int dx = -r; dx <= r; dx++)
             {
-				//не самая лучшая идея, но по сути площадь поражения это круг
-				if (dx*dx + dy*dy > r*r) continue;
-				
+                //не самая лучшая идея, но по сути площадь поражения это круг
+                if (dx * dx + dy * dy > r * r) continue;
+
                 var pos = ctx.TargetCell + new Vector2I(dx, dy);
                 if (!ctx.InBounds(pos)) continue;
 
-				// Видимость от центра взрыва, а не от кастера.
-            	if (!IgnoresLineOfSight &&
+                // Видимость от центра взрыва, а не от кастера.
+                if (!IgnoresLineOfSight &&
                 !HasLineOfSight(ctx, ctx.TargetCell, pos))
-                continue;
+                    continue;
 
                 var target = FindWizardAt(ctx, pos);
                 if (target == null) continue;
