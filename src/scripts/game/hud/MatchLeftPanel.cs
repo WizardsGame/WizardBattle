@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using System.Collections.Generic;
 
 namespace WizardBattle.Game;
 
@@ -52,12 +53,29 @@ public partial class MatchLeftPanel : PanelContainer
         return inventoryWord;
     }
 
+    public event Action<string, string> InventoryWordSelected;   // spellId, spellName
+    private readonly Dictionary<string, string> _spellIdByText = new(StringComparer.Ordinal);
+
     public void ClearInventory()
     {
         _inventoryButtonGroup = new ButtonGroup();
         _inventoryButtonGroup.AllowUnpress = false;
+
+        if (_inventoryList == null) return;
+
         foreach (Node child in _inventoryList.GetChildren())
             child.QueueFree();
+    }
+
+    public void SetWords(IEnumerable<(string SpellId, string SpellName)> words)
+    {
+        ClearInventory();
+        _spellIdByText.Clear();
+        foreach (var (spellId, spellName) in words)
+        {
+            _spellIdByText[spellName] = spellId;
+            AddWord(spellName);
+        }
     }
 
     private void OnInventoryWordPressed(string word)

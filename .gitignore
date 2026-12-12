@@ -462,3 +462,10 @@ out/
 
 # mpeltonen/sbt-idea plugin
 .idea_modules/
+
+# Generated Obsidian notes
+/docs/API/
+
+# Local documentation site
+/site/
+/.venv/

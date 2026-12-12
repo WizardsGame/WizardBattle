@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Godot;
+using WizardBattle.Game;
 using WizardBattle.Lessons;
 
 namespace WizardBattle.Session;
