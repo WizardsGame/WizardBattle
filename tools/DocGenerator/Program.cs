@@ -48,8 +48,8 @@ foreach (var group in types.GroupBy(Folder))
         Describe(page, type);
         var members = type.GetMembers().Where(m => !m.IsImplicitlyDeclared &&
             (m.DeclaredAccessibility == Accessibility.Public || Has(m, "Export") || Has(m, "Signal")) &&
-            m is IPropertySymbol or IFieldSymbol or IEventSymbol or INamedTypeSymbol {TypeKind: TypeKind.Delegate}
-                or IMethodSymbol {MethodKind: MethodKind.Ordinary or MethodKind.Constructor});
+            m is IPropertySymbol or IFieldSymbol or IEventSymbol or INamedTypeSymbol { TypeKind: TypeKind.Delegate }
+                or IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor });
         foreach (var section in members.GroupBy(Section))
         {
             page.AppendLine($"## {section.Key}\n");
@@ -118,7 +118,7 @@ static string Section(ISymbol member) => member switch
 {
     _ when Has(member, "Signal") => "Сигналы Godot",
     _ when Has(member, "Export") => "Инспектор Godot [Export]",
-    IMethodSymbol {MethodKind: MethodKind.Constructor} => "Конструкторы",
+    IMethodSymbol { MethodKind: MethodKind.Constructor } => "Конструкторы",
     IPropertySymbol => "Свойства",
     IFieldSymbol => "Поля и константы",
     IEventSymbol => "События",

@@ -36,7 +36,7 @@ public class MapData
 
     public bool IsWithinBoundary(Vector2I curPosInCells)
     {
-        return curPosInCells.X >= 0 && curPosInCells.Y >= 0 
+        return curPosInCells.X >= 0 && curPosInCells.Y >= 0
         && curPosInCells.X < Width && curPosInCells.Y < Height;
     }
 }

@@ -31,6 +31,7 @@ theme:
         icon: material/weather-sunny
         name: Светлая тема
 plugins:
+  - mike
   - search:
       lang: [ru, en]
 markdown_extensions:
@@ -41,3 +42,6 @@ markdown_extensions:
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
+extra:
+  version:
+    provider: mike

@@ -1,9 +1,9 @@
 name: Project quality
 on:
   push:
-    branches: [dev, main]
+    branches: ['**']
   pull_request:
-    branches: [dev, main]
+    branches: ['**']
     types: [opened, synchronize, reopened, ready_for_review, edited]
 
 permissions:
@@ -27,19 +27,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Build game with .NET analyzers
-        run: dotnet build WizardBattle.csproj -p:SkipApiDocs=true -p:EnableNETAnalyzers=true
-      - name: Check changed C# files
+      - name: Build game and check changed C# files
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            BASE=$(git hash-object -t tree -w /dev/null)
-          fi
-          git diff --check "$BASE" HEAD -- '*.cs'
-          git diff --name-only --diff-filter=ACMRT -z "$BASE" HEAD -- '*.cs' > "$RUNNER_TEMP/changed-csharp"
-          mapfile -d '' -t files < "$RUNNER_TEMP/changed-csharp"
-          if (( ${#files[@]} )); then
-            dotnet format whitespace . --folder --verify-no-changes --include "${files[@]}"
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            bash tools/check-quality.sh --base "$BASE"
+          else
+            bash tools/check-quality.sh --all
           fi
