@@ -164,7 +164,6 @@ mouse_default_cursor_shape = 8
 
 [node name="CastSpellWindow" parent="HUD/ModalLayer/CenterContainer" unique_id=904428136 instance=ExtResource("8_khimi")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 0)
 layout_mode = 2
 script = ExtResource("11_bfoeh")
 
