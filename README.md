@@ -69,3 +69,28 @@ dotnet run --project tools/DocGenerator
 Генератор использует Roslyn из .NET SDK. Он читает публичные типы верхнего уровня в `src/scripts`, их публичные члены, сигналы и поля инспектора Godot. Описания берутся из XML-комментариев `///` с тегами `summary`, `param` и `returns`. Пример есть в `src/scripts/maps/MapData.cs`.
 
 Правьте описания в исходниках. Каталог `docs/API` исключён из Git. Генератор обновляет свои заметки и удаляет устаревшие. Для сборки без справочника используйте `dotnet build WizardBattle.csproj -p:SkipApiDocs=true`.
+
+## Сайт документации
+
+[Wizard Battle на GitHub Pages](https://wizardsgame.github.io/WizardBattle/) собирается из Markdown в `docs` и справочника Roslyn. Рабочие задачи, скрытые файлы, схемы draw.io и резервные копии исключены. Остальные материалы в `docs` могут попасть на сайт.
+
+Для первой публикации в [настройках Pages](https://github.com/WizardsGame/WizardBattle/settings/pages) выберите **Build and deployment → Source → GitHub Actions**. Workflow Documentation проверяет сборку при push и pull request в `dev` и `main`. Публикация выполняется при push в `main` или ручном запуске из `main`.
+
+Для локального просмотра в Linux выполните из корня проекта
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+dotnet run --project tools/DocGenerator
+.venv/bin/python -m mkdocs serve
+```
+
+Откройте <http://127.0.0.1:8000/>. Для проверки перед публикацией выполните `.venv/bin/python -m mkdocs build --strict`. Сайт создаётся в `site/`. При сборке ссылки справочника преобразуются в обычные ссылки Markdown, исходные заметки Obsidian сохраняются.
+
+## Проверка кода в GitHub Actions
+
+При push и pull request в `dev` и `main` задание `Build and code quality` собирает C#-проект с анализаторами .NET. CA2017 (несовпадение параметров шаблона журнала) и CA2200 (потеря стека при повторном выбросе исключения) считаются ошибками. Форматирование проверяется во всех изменённых C#-файлах целиком. Исправить форматирование одного файла можно командой `dotnet format whitespace . --folder --include src/scripts/maps/MapData.cs`, подставив свой путь.
+
+Исключения для push — `youreadthis` и `AptemCat`. Для PR и автор, и инициатор события должны входить в этот список, чтобы проверка пропускалась. Сборка документации выполняется отдельно.
+
+Для блокировки слияния в настройках GitHub создайте активное правило для обеих веток с обязательным pull request и обязательной проверкой `Build and code quality`. Если владельцам нужен прямой push, добавьте только их команду в список обхода правила. Сам workflow запускается после push и не отменяет принятые коммиты.

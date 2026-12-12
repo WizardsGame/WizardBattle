@@ -1,0 +1,45 @@
+name: Project quality
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Build and code quality
+    if: >-
+      (github.actor != 'youreadthis' && github.actor != 'AptemCat') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.user.login != 'youreadthis' &&
+       github.event.pull_request.user.login != 'AptemCat')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build game with .NET analyzers
+        run: dotnet build WizardBattle.csproj -p:SkipApiDocs=true -p:EnableNETAnalyzers=true
+      - name: Check changed C# files
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=$(git hash-object -t tree -w /dev/null)
+          fi
+          git diff --check "$BASE" HEAD -- '*.cs'
+          git diff --name-only --diff-filter=ACMRT -z "$BASE" HEAD -- '*.cs' > "$RUNNER_TEMP/changed-csharp"
+          mapfile -d '' -t files < "$RUNNER_TEMP/changed-csharp"
+          if (( ${#files[@]} )); then
+            dotnet format whitespace . --folder --verify-no-changes --include "${files[@]}"
+          fi

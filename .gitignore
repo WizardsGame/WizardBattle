@@ -465,3 +465,7 @@ out/
 
 # Generated Obsidian notes
 /docs/API/
+
+# Local documentation site
+/site/
+/.venv/

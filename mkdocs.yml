@@ -1,0 +1,43 @@
+site_name: Wizard Battle
+site_url: https://wizardsgame.github.io/WizardBattle/
+repo_url: https://github.com/WizardsGame/WizardBattle
+repo_name: WizardsGame/WizardBattle
+edit_uri: ''
+exclude_docs: |
+  .*
+  **/.*
+  *.bkp
+  *.drawio
+  **/Задачи/
+hooks:
+  - tools/docs_hook.py
+theme:
+  name: material
+  language: ru
+  font: false
+  features:
+    - navigation.indexes
+    - navigation.top
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: deep purple
+      toggle:
+        icon: material/weather-night
+        name: Тёмная тема
+    - scheme: slate
+      primary: deep purple
+      toggle:
+        icon: material/weather-sunny
+        name: Светлая тема
+plugins:
+  - search:
+      lang: [ru, en]
+markdown_extensions:
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

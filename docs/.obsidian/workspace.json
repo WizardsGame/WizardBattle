@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "API/Player/WizardPlayer.md",
+                "file": "Стиль.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "WizardPlayer"
+              "title": "Стиль"
             }
           }
         ]
@@ -212,6 +212,11 @@
   },
   "active": "93684fb2259306e7",
   "lastOpenFiles": [
+    "Код/Схемы/Подключение игрока к лобби.drawio",
+    "Код/Схемы",
+    "Код/Оформление кода/Комментарии.md",
+    "Код/Оформление кода/Именование.md",
+    "API/Player/WizardPlayer.md",
     "API/Lessons/LessonDraft.md",
     "API/Lessons/SessionLesson.md",
     "API/Lessons/LessonDraftFile.md",
@@ -242,10 +247,6 @@
     "Учёба/Проекты/WizardBattle/Rasi матрица.md",
     "Учёба/Java",
     "Учёба/Проекты/WizardBattle/Диздок.md",
-    "Учёба/Проекты/Определения.md",
-    "Учёба/Проекты/WizardBattle/Moskow.md",
-    "Без названия 1.md",
-    "Англиский.md",
     "Учёба/Проекты/WizardBattle/Без названия.base",
     "Учёба/Image/Pasted image 20260915094853.png",
     "Учёба/Image/Pasted image 20260915094558.png",
@@ -254,7 +255,6 @@
     "Учёба/Image/Pasted image 20260915095425.png",
     "Без названия.canvas",
     "Setitng",
-    "Setitng/Excalidraw/Scripts/Downloaded",
     "Личное/Изображения/Pasted Image 20260303150046_537.png",
     "Личное/Изображения/Pasted Image 20260303150140_327.png",
     "Личное/Изображения/Pasted Image 20260303145902_053.png",
