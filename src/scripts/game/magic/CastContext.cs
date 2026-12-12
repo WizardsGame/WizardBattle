@@ -1,4 +1,3 @@
-// CastContext.cs
 using Godot;
 using WizardBattle.Maps;
 

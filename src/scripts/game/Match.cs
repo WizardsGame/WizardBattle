@@ -462,7 +462,7 @@ public partial class Match : Node2D
 		_wizardPlayer = WizardPlayer.Instance;
 		_wizardPlayer.PlaceOnCell(new Vector2I(1, 1), World.Ground);
 
-		var wizardsParent = GetNodeOrNull<Node>("World/Wizards");
+		var wizardsParent = World?.GetNodeOrNull<Node>("Wizards");
 		if (wizardsParent != null)
 		{
 			_wizards.Clear();
