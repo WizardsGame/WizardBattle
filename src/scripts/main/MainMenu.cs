@@ -3,7 +3,7 @@ using WizardBattle.Session;
 
 public partial class MainMenu : Control
 {
-    [Export] public string JoinLobbyScenePath = "res://src/scenes/lobby/lobby_waiting.tscn";
+    [Export] public string JoinLobbyScenePath = "res://src/scenes/lobby/lobby_join.tscn";
     [Export] public string CreateLobbyScenePath = "res://src/scenes/lobby/lobby.tscn";
     [Export] public string SettingsScenePath = "тут должен быть путь на настройки";
 
@@ -18,17 +18,19 @@ public partial class MainMenu : Control
         joinLobbyButton.Pressed += OnJoinLobbyButtonPressed;
         createLobbyButton.Pressed += OnCreateLobbyButtonPressed;
         settingsButton.Pressed += OnSettingsButtonPressed;
+
+        if (GetNode<LobbyNetwork>("/root/LobbyNetwork").TakeHostDisconnectNotice())
+        {
+            var notice = new AcceptDialog { DialogText = "Связь с хостом потеряна." };
+            AddChild(notice);
+            notice.PopupCentered();
+        }
     }
 
     private void OnJoinLobbyButtonPressed()
     {
-        var session = GetNode<GameSession>("/root/GameSession");
         var error = GetTree().ChangeSceneToFile(JoinLobbyScenePath);
-        if (error == Error.Ok)
-        {
-            session.BeginPlayerWaiting();
-        }
-        else
+        if (error != Error.Ok)
         {
             GD.PushError($"Не удалось открыть сцену {JoinLobbyScenePath}: {error}");
         }
