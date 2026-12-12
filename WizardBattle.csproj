@@ -4,4 +4,10 @@
     <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="tools/**/*.cs" />
+  </ItemGroup>
+  <Target Name="GenerateApiDocs" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' and '$(DesignTimeBuild)' != 'true' and '$(SkipApiDocs)' != 'true'">
+    <Exec Command="dotnet run --project tools/DocGenerator" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
 </Project>

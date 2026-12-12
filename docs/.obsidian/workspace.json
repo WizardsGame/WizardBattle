@@ -11,18 +11,14 @@
             "id": "cec5d6c4532b5293",
             "type": "leaf",
             "state": {
-              "type": "kanban",
+              "type": "markdown",
               "state": {
-                "file": "Код/Типы заметок.md",
-                "kanbanViewState": {
-                  "kanban-plugin": "board",
-                  "list-collapse": [
-                    false
-                  ]
-                }
+                "file": "API/Player/WizardPlayer.md",
+                "mode": "source",
+                "source": false
               },
-              "icon": "lucide-trello",
-              "title": "Типы заметок"
+              "icon": "lucide-file",
+              "title": "WizardPlayer"
             }
           }
         ]
@@ -216,8 +212,20 @@
   },
   "active": "93684fb2259306e7",
   "lastOpenFiles": [
-    "Код/Система сохранений.md",
-    "Код/Типы заметок.md",
+    "API/Lessons/LessonDraft.md",
+    "API/Lessons/SessionLesson.md",
+    "API/Lessons/LessonDraftFile.md",
+    "Код/Задачи/Система сохранений.md",
+    "Код/Гайды",
+    "API/Maps/MapView.md",
+    "Код/Без названия.md",
+    "Код/Задачи",
+    "API/Maps/MapData.md",
+    "API/Game/Fireball.md",
+    "API/Game/CastResult.md",
+    "API/Game/CastOutcome.md",
+    "API/Game/CastContext.md",
+    "Код/Задачи/Типы заметок.md",
     "Стиль.md",
     "Код/Сохранение предложений.md",
     "Код",
@@ -238,27 +246,15 @@
     "Учёба/Проекты/WizardBattle/Moskow.md",
     "Без названия 1.md",
     "Англиский.md",
-    "Учёба/Проекты/Требования к первой защите.md",
     "Учёба/Проекты/WizardBattle/Без названия.base",
-    "Словарь.md",
-    "Учёба/ИИ и Большие Данные/Классы и объекты.md",
-    "Учёба/Алгоритмы/Программы.md",
     "Учёба/Image/Pasted image 20260915094853.png",
     "Учёба/Image/Pasted image 20260915094558.png",
     "Setitng/Excalidraw/Scripts/Downloaded/Darken background color.svg",
-    "Setitng/Excalidraw/Scripts/Downloaded/Darken background color.md",
-    "Учёба/Алгоритмы/Графы/Графы.md",
-    "Учёба/Алгоритмы/Типы поисков.md",
-    "Личное/Мысли.md",
-    "Личное/Персы/Комуро.md",
-    "Личное/Персы/Drawing 2026-10-03 12.58.36.excalidraw.md",
     "Учёба/Image/Pasted Image 20261003101705_011.png",
     "Учёба/Image/Pasted image 20260915095425.png",
     "Без названия.canvas",
     "Setitng",
     "Setitng/Excalidraw/Scripts/Downloaded",
-    "Setitng/Excalidraw/Scripts",
-    "Setitng/Excalidraw",
     "Личное/Изображения/Pasted Image 20260303150046_537.png",
     "Личное/Изображения/Pasted Image 20260303150140_327.png",
     "Личное/Изображения/Pasted Image 20260303145902_053.png",

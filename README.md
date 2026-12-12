@@ -57,3 +57,15 @@ Wizard Battle — прототип тактической игры для изу
 ├── WizardBattle.csproj           # Проект C#
 └── WizardBattle.sln              # Решение .NET
 ```
+
+## Справочник кода
+
+После Debug-сборки откройте хранилище `docs` в Obsidian и перейдите в [[API/index|справочник]] (`docs/API/index.md`). Для обновления без запуска игры выполните из корня проекта
+
+```bash
+dotnet run --project tools/DocGenerator
+```
+
+Генератор использует Roslyn из .NET SDK. Он читает публичные типы верхнего уровня в `src/scripts`, их публичные члены, сигналы и поля инспектора Godot. Описания берутся из XML-комментариев `///` с тегами `summary`, `param` и `returns`. Пример есть в `src/scripts/maps/MapData.cs`.
+
+Правьте описания в исходниках. Каталог `docs/API` исключён из Git. Генератор обновляет свои заметки и удаляет устаревшие. Для сборки без справочника используйте `dotnet build WizardBattle.csproj -p:SkipApiDocs=true`.

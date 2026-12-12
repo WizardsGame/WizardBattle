@@ -3,6 +3,7 @@ using Godot;
 
 namespace WizardBattle.Maps;
 
+/// <summary>Хранит идентификатор карты и прямоугольную сетку её клеток.</summary>
 public class MapData
 {
     public string Id { get; }
@@ -12,6 +13,9 @@ public class MapData
     public int Width => Cells.GetLength(0);
     public int Height => Cells.GetLength(1);
 
+    /// <summary>Создаёт карту из заполненной сетки.</summary>
+    /// <param name="id">Идентификатор карты.</param>
+    /// <param name="cells">Клетки карты по координатам X и Y.</param>
     public MapData(string id, VirtualCell[,] cells)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
