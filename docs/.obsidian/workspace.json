@@ -11,18 +11,14 @@
             "id": "cec5d6c4532b5293",
             "type": "leaf",
             "state": {
-              "type": "kanban",
+              "type": "markdown",
               "state": {
-                "file": "Код/Типы заметок.md",
-                "kanbanViewState": {
-                  "kanban-plugin": "board",
-                  "list-collapse": [
-                    false
-                  ]
-                }
+                "file": "Код/Создание заклинаний.md",
+                "mode": "source",
+                "source": false
               },
-              "icon": "lucide-trello",
-              "title": "Типы заметок"
+              "icon": "lucide-file",
+              "title": "Создание заклинаний"
             }
           }
         ]
@@ -214,14 +210,15 @@
       "obsidian-kanban:Create new board": false
     }
   },
-  "active": "93684fb2259306e7",
+  "active": "cec5d6c4532b5293",
   "lastOpenFiles": [
     "Код/Система сохранений.md",
+    "Код/Создание заклинаний.md",
     "Код/Типы заметок.md",
     "Стиль.md",
+    "Текстуры/Плитки.md",
     "Код/Сохранение предложений.md",
     "Код",
-    "Текстуры/Плитки.md",
     "Текстуры",
     "Fllor.png",
     "Excalidraw/Drawing 2026-10-12 18.01.59.excalidraw.md",
@@ -251,7 +248,6 @@
     "Учёба/Алгоритмы/Типы поисков.md",
     "Личное/Мысли.md",
     "Личное/Персы/Комуро.md",
-    "Личное/Персы/Drawing 2026-10-03 12.58.36.excalidraw.md",
     "Учёба/Image/Pasted Image 20261003101705_011.png",
     "Учёба/Image/Pasted image 20260915095425.png",
     "Без названия.canvas",
