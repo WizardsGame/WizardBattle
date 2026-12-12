@@ -104,8 +104,8 @@ public partial class LobbyWaiting : CanvasLayer
     {
         if (_startButton.Disabled || !_session.IsHost || _session.Draft is null || !UpdateSettings()) return;
 
-        if (ChangeScene(MatchScenePath))
-            _session.StartMatch();
+        _session.StartMatch();
+        ChangeScene(MatchScenePath);
     }
 
     private void ReturnToMainMenu()

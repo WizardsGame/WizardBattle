@@ -38,7 +38,7 @@ public partial class WizardPlayer : Wizard
     // Алгоритм Дейкстры для расчета доступных клеток с учетом SpeedCost и Weight.
     public Dictionary<Vector2I, int> CalculateReachableCells(MapData map, List<Wizard> otherWizards)
     {
-        GD.Print($"дальность {speedTile}");
+        //GD.Print($"дальность {speedTile}");
         _reachableCells.Clear();
         _cameFrom.Clear();
 
@@ -91,8 +91,8 @@ public partial class WizardPlayer : Wizard
 
                 if (newCost <= speedTile)
                 {
-                    bool isBetterPath = !_reachableCells.ContainsKey(neighborPos) || 
-                                        newCost < _reachableCells[neighborPos] || 
+                    bool isBetterPath = !_reachableCells.ContainsKey(neighborPos) ||
+                                        newCost < _reachableCells[neighborPos] ||
                                         (newCost == _reachableCells[neighborPos] && newWeight > weights[neighborPos]);
 
                     if (isBetterPath)

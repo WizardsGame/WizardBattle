@@ -1,0 +1,63 @@
+[gd_scene format=3 uid="uid://cd1hwl0ude1q1"]
+
+[ext_resource type="Script" uid="uid://b86c1ltktopts" path="res://src/scripts/game/ChallengePopup.cs" id="1_7buqe"]
+
+[node name="ChallengePopup" type="CanvasLayer" unique_id=1397111747]
+layer = 10
+script = ExtResource("1_7buqe")
+
+[node name="Dim" type="ColorRect" parent="." unique_id=2047713550]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="Dim" unique_id=1243393193]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Dim/Center" unique_id=1410224012]
+custom_minimum_size = Vector2(500, 200)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Dim/Center/Panel" unique_id=1049673931]
+layout_mode = 2
+
+[node name="ChallengeLabel" type="Label" parent="Dim/Center/Panel/VBox" unique_id=1570578938]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_vertical = 3
+autowrap_mode = 3
+
+[node name="AnswerInput" type="LineEdit" parent="Dim/Center/Panel/VBox" unique_id=1068448161]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Введите форму"
+
+[node name="Buttons" type="HBoxContainer" parent="Dim/Center/Panel/VBox" unique_id=1308640390]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CancelButton" type="Button" parent="Dim/Center/Panel/VBox/Buttons" unique_id=222793347]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 40)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Отмена"
+
+[node name="Spacer" type="Control" parent="Dim/Center/Panel/VBox/Buttons" unique_id=1637987250]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SubmitButton" type="Button" parent="Dim/Center/Panel/VBox/Buttons" unique_id=23675695]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 40)
+layout_mode = 2
+size_flags_horizontal = 8
+text = "Подтвердить"

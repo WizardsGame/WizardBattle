@@ -1,8 +1,10 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
-docs/.obsidian/themes
-docs/.obsidian/snippets
+
+# Obsidian — local vault settings and installed plugins
+/docs/.obsidian/
+/docs/.trash/
 
 # Created by https://www.toptal.com/developers/gitignore/api/csharp
 # Edit at https://www.toptal.com/developers/gitignore?templates=csharp
@@ -462,3 +464,10 @@ out/
 
 # mpeltonen/sbt-idea plugin
 .idea_modules/
+
+# Generated Obsidian notes
+/docs/API/
+
+# Local documentation site
+/site/
+/.venv/
