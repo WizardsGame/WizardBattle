@@ -49,8 +49,11 @@ public partial class Match : Node2D
 	private SubViewport _worldViewport;
 	private Camera2D _arenaCamera;
 	private Vector2 _lastArenaViewportSize = Vector2.Zero;
-
+	private string _pendingReference;   // эталон, для которого ждём ввод
+	private string _pendingSpellId;     // spellId выбранного заклинания
 	private HashSet<Vector2I> _highlightedTargets = new();
+	private ChallengePopup _challengePopup;
+	private Vector2I? _pendingTargetCell;
 
 	//-------------------------------------------------------------
 	public override void _Ready()
@@ -84,6 +87,13 @@ public partial class Match : Node2D
 				_leftPanel.MovementRequested += OnMovementRequested;
 				_leftPanel.SpellRequested += OnSpellRequested;
 			}
+
+			var popupScene = GD.Load<PackedScene>("res://src/scenes/game/hud/challenge_popup.tscn");
+			_challengePopup = popupScene.Instantiate<ChallengePopup>();
+			AddChild(_challengePopup);
+			_challengePopup.Submitted += OnAnswerSubmitted;
+			_challengePopup.Cancelled += OnAnswerCancelled;
+			_challengePopup.HideChallenge();    // по умолчанию скрыт
 
 			if (Registry == null)
 			{
@@ -237,25 +247,21 @@ public partial class Match : Node2D
 
 			case InputMode.CastingSpell:
 			{
-				if (_selectedWizard == null || _pendingRequest == null) break;
-
-				// Цель — клетка, по которой кликнули.
-				var request = _pendingRequest.Value with { TargetCell = clickedCell };
-				var result = HandleCast(request);
-
-				GD.Print($"CastResult: {result.Outcome}, spellId = {result.SpellId ?? "<none>"}");
-
-				// Удаляем использованное заклинание из инвентаря.
-				if (result.Outcome == CastOutcome.Applied || result.Outcome == CastOutcome.Miscast)
+				if (_selectedWizard == null || _pendingSpellId == null) break;
+				if (!_highlightedTargets.Contains(clickedCell))
 				{
-					var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
-					var usedSpellId = lesson?.GetSpellId(request.ChallengeId);
-					if (!string.IsNullOrEmpty(usedSpellId))
-						ConsumeSpell(usedSpellId);
+					GD.Print($"HandleLeftMouseClick: клетка ({clickedCell.X},{clickedCell.Y}) вне зоны — отклонено.");
+					break;
 				}
 
-				_pendingRequest = null;
-				ChangeInputMode(InputMode.Default);
+				// Запоминаем цель, показываем попап; каст — после ввода.
+				_pendingTargetCell = clickedCell;
+
+				var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
+				var masked = lesson?.GetMaskedSentence(_pendingReference) ?? _pendingReference;
+				_challengePopup?.ShowChallenge(masked);
+
+				// Режим не меняем — ждём Submitted/Cancelled.
 				break;
 			}
 		}
@@ -278,7 +284,25 @@ public partial class Match : Node2D
 		var correctForm = SessionLesson.ExtractBlank(reference);   // только хост
 		if (correctForm == null) return CastResult.ConfigurationError();
 
+		GD.Print($"[HandleCast] submitted=\"{request.SubmittedSentence}\", correctForm=\"{correctForm}\"");
 		bool correct = string.Equals(request.SubmittedSentence, correctForm, StringComparison.Ordinal);
+		GD.Print($"[HandleCast] correct={correct}");
+
+		// 2. Ответ неверный — наказание, без каста.
+		if (!correct)
+		{
+			var punishment = Registry?.RandomPunishment();
+			if (punishment == null)
+			{
+				GD.PushError("HandleCast: нет наказаний в реестре.");
+				return CastResult.ConfigurationError();
+			}
+
+			var miscastCtx = BuildCastContext(_selectedWizard, request.TargetCell);
+			punishment.Cast(miscastCtx);
+			GD.Print($"HandleCast: мискаст — наказание \"{punishment.Id}\".");
+			return CastResult.Miscast(punishment.Id);
+		}
 
 		// 3. Ответ верный — ищем заклинание по id из урока.
 		var spellId = lesson.GetSpellId(request.ChallengeId);
@@ -312,6 +336,14 @@ public partial class Match : Node2D
 		if (_inputMode != InputMode.SelectWordForSpell) return;
 		if (_selectedWizard == null) return;
 
+		var spell = Registry?.Get(spellId);
+		if (spell == null)
+		{
+			GD.PushError($"Match: заклинание \"{spellId}\" не найдено.");
+			ChangeInputMode(InputMode.Default);
+			return;
+		}
+
 		var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
 		var challenge = lesson?.GetChallengeBySpellId(spellId);
 		if (challenge == null)
@@ -321,26 +353,13 @@ public partial class Match : Node2D
 			return;
 		}
 
-		var reference = challenge.Value.Reference;
-		var masked = lesson.GetMaskedSentence(reference);   // "The quick brown fox _____ over..."
-		GD.Print($"Задание: \"{masked}\"");
+		_pendingReference = challenge.Value.Reference;
+		_pendingSpellId = spellId;
 
-		// Заглушка: SubmittedSentence = правильная форма (позже — ввод игрока).
-		// Для клиента это должно быть введённое значение, не из #...#.
-		var submitted = SessionLesson.ExtractBlank(reference);   // "jumps" — только для заглушки
-
-		_pendingRequest = new CastRequest(reference, submitted, Vector2I.Zero);
-
-		var spell = Registry.Get(spellId);
-		if (spell == null)
-		{
-			GD.PushError($"Match: заклинание \"{spellId}\" не найдено.");
-			ChangeInputMode(InputMode.Default);
-			return;
-		}
-		// Строим контекст «как будто цель — текущая клетка кастера», чтобы GetTargets знал кастера и карту.
+		// Подсветка целей.
 		var ctx = BuildCastContext(_selectedWizard, _selectedWizard.CurPosition);
 		var targets = spell.GetTargets(ctx);
+		foreach (var w in _wizards) targets.Remove(w.CurPosition);
 
 		_highlightedTargets = new HashSet<Vector2I>(targets.Keys);
 		World.ShowHighlight(targets);
@@ -405,15 +424,17 @@ public partial class Match : Node2D
 		World.ShowPathPreview(_wizardPlayer.GetPathTo(targetCell), _wizardPlayer.CurPosition);
 	}
 
-		// В цикле собираем ТОЛЬКО остальных игроков
 	private void ChangeInputMode(InputMode nextMode)
 	{
 		if (_inputMode == InputMode.WizardPlayerSelected ||
-		_inputMode == InputMode.CastingSpell)
+			_inputMode == InputMode.CastingSpell)
 		{
 			World?.ClearSelectionHighlights();
 			_highlightedTargets.Clear();
 		}
+
+		if (_inputMode == InputMode.CastingSpell && nextMode == InputMode.Default)
+			_challengePopup?.HideChallenge();
 
 		_inputMode = nextMode;
 		if (nextMode == InputMode.Default)
@@ -545,4 +566,42 @@ public partial class Match : Node2D
 		RefreshInventory();
 		GD.Print($"Заклинание \"{pickup.SpellName}\" удалено из инвентаря.");
 	}
+
+	private void OnAnswerSubmitted(string submittedForm)
+	{
+		if (_pendingReference == null || _pendingSpellId == null || _pendingTargetCell == null)
+			return;
+
+		var reference = _pendingReference;
+		var spellId = _pendingSpellId;
+		var targetCell = _pendingTargetCell.Value;
+		_pendingReference = null;
+		_pendingSpellId = null;
+		_pendingTargetCell = null;
+
+		var request = new CastRequest(reference, submittedForm, targetCell);
+		var result = HandleCast(request);
+
+		GD.Print($"CastResult: {result.Outcome}, spellId = {result.SpellId ?? "<none>"}");
+
+		if (result.Outcome == CastOutcome.Applied || result.Outcome == CastOutcome.Miscast)
+		{
+			var lesson = GetNode<GameSession>("/root/GameSession")?.Lesson;
+			var usedSpellId = lesson?.GetSpellId(request.ChallengeId);
+			if (!string.IsNullOrEmpty(usedSpellId))
+				ConsumeSpell(usedSpellId);
+		}
+
+		ChangeInputMode(InputMode.Default);
+	}
+
+	private void OnAnswerCancelled()
+	{
+		_pendingReference = null;
+		_pendingSpellId = null;
+		_pendingTargetCell = null;
+		ChangeInputMode(InputMode.Default);
+	}
+
+
 }

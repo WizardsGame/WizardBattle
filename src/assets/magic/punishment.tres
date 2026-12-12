@@ -6,3 +6,5 @@
 script = ExtResource("1_qyodn")
 Id = "punishment"
 SpellName = "наказание"
+Type = 3
+Damage = 10
