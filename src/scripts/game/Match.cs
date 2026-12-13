@@ -49,6 +49,8 @@ public partial class Match : Node2D
     private readonly Dictionary<int, Wizard> _wizardViews = new();
     private WizardSnapshot _localWizard;
     private MovementRange _movement;
+    private MatchSnapshot _snapshot;
+    private bool _movePending;
     private SubViewportContainer _worldViewportContainer;
     private ArenaCamera _arenaCamera;
     private MatchLeftPanel _leftPanel;
@@ -93,6 +95,9 @@ public partial class Match : Node2D
         GetNode<Control>("%MatchLoading").Show();
         _network.AllScenesReady += StartArena;
         _network.SnapshotReceived += ApplySnapshot;
+        _network.MoveRequested += OnMoveRequested;
+        _network.MoveResolved += OnMoveResolved;
+        _network.InventoryReceived += RenderInventory;
         _network.SceneReady();
     }
 
@@ -100,6 +105,9 @@ public partial class Match : Node2D
     {
         _network.AllScenesReady -= StartArena;
         _network.SnapshotReceived -= ApplySnapshot;
+        _network.MoveRequested -= OnMoveRequested;
+        _network.MoveResolved -= OnMoveResolved;
+        _network.InventoryReceived -= RenderInventory;
     }
 
     private void StartArena()
@@ -108,7 +116,7 @@ public partial class Match : Node2D
         if (!session.IsHost)
         {
             _localPlayerId = Multiplayer.GetUniqueId();
-            _leftPanel.SetMovementEnabled(false);
+            Registry.Build();
             GetNode<Label>("%LoadingStatus").Text = "Ожидаем карту от хоста…";
             return;
         }
@@ -194,7 +202,7 @@ public partial class Match : Node2D
 
     private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
     {
-        if (_controller == null || _spectating || CurrentMap == null || _castModal?.Visible == true)
+        if (_movePending || _spectating || CurrentMap == null || _castModal?.Visible == true)
             return;
 
         GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
@@ -232,9 +240,9 @@ public partial class Match : Node2D
                 break;
 
             case InputMode.SelectingDestination:
-                if (_controller.TryMove(_localPlayerId, clickedCell))
-                    PublishState();
+                bool reachable = _movement.Cells.ContainsKey(clickedCell);
                 ChangeInputMode(InputMode.Default);
+                if (reachable) RequestMove(clickedCell);
                 break;
 
             case InputMode.CastingSpell:
@@ -251,12 +259,57 @@ public partial class Match : Node2D
         }
     }
 
+    private void RequestMove(Vector2I target)
+    {
+        if (_controller != null)
+        {
+            OnMoveRequested(_localPlayerId, target);
+            return;
+        }
+
+        if (_network.RequestMove(target) != Error.Ok)
+        {
+            _leftPanel.SetCastStatus("Не удалось отправить запрос на перемещение.");
+            return;
+        }
+
+        _movePending = true;
+        _leftPanel.SetMovementEnabled(false);
+    }
+
+    private void OnMoveRequested(int playerId, Vector2I target)
+    {
+        if (_controller == null) return;
+
+        bool accepted = _controller.TryMove(playerId, target, out bool collected);
+        if (accepted) PublishState();
+        if (!_spectating) return;
+
+        if (collected)
+            _network.SendInventory(playerId, _controller.InventoryFor(playerId));
+        _network.SendMoveResult(playerId, accepted);
+    }
+
+    private void OnMoveResolved(bool accepted)
+    {
+        _movePending = false;
+        _leftPanel.SetMovementEnabled(_localWizard.Health > 0);
+        if (!accepted)
+            _leftPanel.SetCastStatus("Перемещение невозможно. Выберите другую клетку.");
+    }
+
     private void OnMovementRequested()
     {
-        if (_controller == null || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
+        if (_movePending || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
         _leftPanel.SetCastStatus(string.Empty);
         ChangeInputMode(InputMode.SelectingDestination);
-        _movement = _controller.GetMovementRange(_localPlayerId);
+        PreviewMovement();
+    }
+
+    private void PreviewMovement()
+    {
+        var occupied = _snapshot.Wizards.Select(wizard => wizard.CurPosition).ToHashSet();
+        _movement = new MovementRange(CurrentMap, _localWizard.CurPosition, _snapshot.Settings.PlayerSpeed, occupied.Contains);
         World.ShowHighlight(_movement.Cells);
     }
 
@@ -320,6 +373,7 @@ public partial class Match : Node2D
 
     private void RenderState(MatchSnapshot snapshot)
     {
+        _snapshot = snapshot;
         var wizards = World.GetNode<Node2D>("Wizards");
         foreach (var wizard in snapshot.Wizards)
         {
@@ -340,6 +394,8 @@ public partial class Match : Node2D
             _localWizard = snapshot.Wizards.Single(w => w.PlayerId == _localPlayerId);
             _arenaCamera.GlobalPosition = _wizardViews[_localPlayerId].GlobalPosition;
             RenderPlayerHud();
+            if (_inputMode == InputMode.SelectingDestination)
+                PreviewMovement();
         }
 
         var words = snapshot.Pickups.ToDictionary(item => item.Cell, item => item.Word);
@@ -363,12 +419,16 @@ public partial class Match : Node2D
     private void RenderPlayerHud()
     {
         _leftPanel.SetHealth(_localWizard.Health, _localWizard.MaxHealth);
-        if (_controller == null) return;
+        _leftPanel.SetMovementEnabled(!_movePending && _localWizard.Health > 0);
+        if (_controller != null)
+            RenderInventory(_controller.InventoryFor(_localPlayerId).ToArray());
+    }
 
-        var inventory = _controller.InventoryFor(_localPlayerId).ToArray();
+    private void RenderInventory(InventoryWordData[] inventory)
+    {
         if (!_displayedWords.SequenceEqual(inventory))
         {
-            _leftPanel.SetWords(inventory, Registry);
+            _leftPanel.SetWords(inventory, Registry, canCast: _controller != null);
             _displayedWords = inventory;
         }
     }

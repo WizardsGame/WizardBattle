@@ -76,7 +76,7 @@ public partial class MatchLeftPanel : PanelContainer
         SetCastStatus("Перетаскивайте карту средней кнопкой мыши.");
     }
 
-    public void SetWords(IEnumerable<InventoryWordData> words, SpellRegistry registry)
+    public void SetWords(IEnumerable<InventoryWordData> words, SpellRegistry registry, bool canCast)
     {
         ClearList();
         var group = new ButtonGroup { AllowUnpress = true };
@@ -84,7 +84,7 @@ public partial class MatchLeftPanel : PanelContainer
         {
             var item = _inventoryWordScene.Instantiate<InventoryWord>();
             _inventoryList.AddChild(item);
-            item.Setup(word, registry, group, _spells);
+            item.Setup(word, registry, group, _spells, canCast);
             item.OptionSelected += (key, option) => OptionSelected?.Invoke(key, option);
             item.Collapsed += () => SelectionCleared?.Invoke();
         }

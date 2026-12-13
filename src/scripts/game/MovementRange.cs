@@ -12,9 +12,9 @@ internal sealed class MovementRange
     private readonly Dictionary<Vector2I, Vector2I> _cameFrom = new();
     public Dictionary<Vector2I, int> Cells { get; } = new();
 
-    public MovementRange(MapData map, WizardState wizard, Func<Vector2I, WizardState> findWizardAt)
+    public MovementRange(MapData map, Vector2I origin, int speed, Func<Vector2I, bool> isOccupied)
     {
-        _origin = wizard.CurPosition;
+        _origin = origin;
         var weights = new Dictionary<Vector2I, int>();
         var openSet = new List<(Vector2I Pos, int Cost)>();
 
@@ -43,7 +43,7 @@ internal sealed class MovementRange
             var current = openSet[0];
             openSet.RemoveAt(0);
 
-            if (current.Cost > wizard.Speed) continue;
+            if (current.Cost > speed) continue;
 
             foreach (var dir in directions)
             {
@@ -56,13 +56,13 @@ internal sealed class MovementRange
                 if (!cell.IsWalkable) continue;
 
                 // Проверка, не занята ли клетка другими игроками
-                if (findWizardAt(neighborPos) != null)
+                if (isOccupied(neighborPos))
                     continue;
 
                 int newCost = current.Cost + cell.SpeedCost;
                 int newWeight = weights[current.Pos] + cell.Weight;
 
-                if (newCost <= wizard.Speed)
+                if (newCost <= speed)
                 {
                     bool isBetterPath = !Cells.ContainsKey(neighborPos) ||
                                         newCost < Cells[neighborPos] ||

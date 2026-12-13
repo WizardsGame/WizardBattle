@@ -21,6 +21,9 @@ public partial class MatchNetwork : Node
     public bool AreScenesReady { get; private set; }
     public event Action AllScenesReady;
     public event Action<MatchSnapshot> SnapshotReceived;
+    public event Action<int, Vector2I> MoveRequested;
+    public event Action<bool> MoveResolved;
+    public event Action<InventoryWordData[]> InventoryReceived;
 
     public override void _Ready()
     {
@@ -145,6 +148,57 @@ public partial class MatchNetwork : Node
         catch (JsonException exception)
         {
             GD.PushError($"Ошибка чтения состояния матча: {exception.Message}");
+            Callable.From(LeaveMatch).CallDeferred();
+        }
+    }
+
+    public Error RequestMove(Vector2I target)
+    {
+        if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
+        return RpcId(HostId, MethodName.ReceiveMove, target);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveMove(Vector2I target)
+    {
+        int playerId = Multiplayer.GetRemoteSenderId();
+        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
+        MoveRequested?.Invoke(playerId, target);
+    }
+
+    public void SendMoveResult(int playerId, bool accepted)
+    {
+        if (!_lobby.IsHosting || !AreScenesReady) return;
+        RpcId(playerId, MethodName.ReceiveMoveResult, accepted);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveMoveResult(bool accepted)
+    {
+        if (!_session.IsHost && AreScenesReady)
+            MoveResolved?.Invoke(accepted);
+    }
+
+    // Варианты заданий видит только владелец слова.
+    public void SendInventory(int playerId, IEnumerable<InventoryWordData> inventory)
+    {
+        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
+        RpcId(playerId, MethodName.ReceiveInventory, JsonSerializer.Serialize(inventory));
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveInventory(string json)
+    {
+        if (_session.IsHost || !AreScenesReady) return;
+        try
+        {
+            var inventory = JsonSerializer.Deserialize<InventoryWordData[]>(json)
+                ?? throw new JsonException("Отсутствует инвентарь.");
+            InventoryReceived?.Invoke(inventory);
+        }
+        catch (JsonException exception)
+        {
+            GD.PushError($"Ошибка чтения инвентаря: {exception.Message}");
             Callable.From(LeaveMatch).CallDeferred();
         }
     }

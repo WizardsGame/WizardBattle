@@ -84,6 +84,12 @@ public partial class LobbyWaiting : CanvasLayer
     private void RenderPlayers()
     {
         _players.Clear();
+        if (_session.Players.Count == 0)
+        {
+            int hint = _players.AddItem("Пока нет игроков", selectable: false);
+            _players.SetItemDisabled(hint, true);
+        }
+
         foreach (var name in _session.Players.Values)
             _players.AddItem(name);
 

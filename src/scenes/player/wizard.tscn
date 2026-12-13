@@ -11,6 +11,7 @@ scale = Vector2(0.206, 0.2)
 texture = ExtResource("2_okkt1")
 
 [node name="NameLabel" type="Label" parent="." unique_id=200422044]
+z_index = 2
 offset_left = -48.0
 offset_top = -32.0
 offset_right = 48.0

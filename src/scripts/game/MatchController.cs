@@ -106,25 +106,24 @@ internal sealed class MatchController
     private WizardState FindWizardAt(Vector2I cell) =>
         _wizards.Values.FirstOrDefault(wizard => wizard.CurPosition == cell);
 
-    public MovementRange GetMovementRange(int playerId) => new(Map, _wizards[playerId], FindWizardAt);
+    private MovementRange GetMovementRange(WizardState wizard) =>
+        new(Map, wizard.CurPosition, wizard.Speed, cell => FindWizardAt(cell) != null);
 
-    public bool TryMove(int playerId, Vector2I target)
+    public bool TryMove(int playerId, Vector2I target, out bool collected)
     {
+        collected = false;
         // Предпросмотр мог устареть, поэтому проверяем достижимость по текущей карте.
         if (!_wizards.TryGetValue(playerId, out var wizard) || wizard.Health == 0 ||
-            !Map.IsWithinBoundary(target) || !GetMovementRange(playerId).Cells.ContainsKey(target))
+            !Map.IsWithinBoundary(target) || !GetMovementRange(wizard).Cells.ContainsKey(target))
             return false;
 
         wizard.CurPosition = target;
-        TryCollect(playerId, target);
+        collected = TryCollect(playerId, target);
         return true;
     }
 
-    private void TryCollect(int playerId, Vector2I cell)
-    {
-        if (_pickups.TryGetValue(cell, out var word) && _resolvers[playerId].TryCollect(word))
-            _pickups.Remove(cell);
-    }
+    private bool TryCollect(int playerId, Vector2I cell) =>
+        _pickups.TryGetValue(cell, out var word) && _resolvers[playerId].TryCollect(word) && _pickups.Remove(cell);
 
     private CastContext BuildContext(WizardState caster, Vector2I cell) => new()
     {
