@@ -44,6 +44,7 @@ public partial class Match : Node2D
 
     [Export] public PackedScene WizardScene { get; set; }
 
+    private MatchNetwork _network;
     private MatchController _controller;
     private readonly Dictionary<int, Wizard> _wizardViews = new();
     private WizardState LocalWizard => _controller.Wizards[LocalPlayerId];
@@ -61,6 +62,39 @@ public partial class Match : Node2D
     private readonly Dictionary<Vector2I, WordPickup> _pickups = new();
 
     public override void _Ready()
+    {
+        _network = GetNode<MatchNetwork>("/root/MatchNetwork");
+        if (!_network.IsLoading)
+        {
+            StartArena();
+            return;
+        }
+
+        GetNode<Control>("%ScreenLayout").Hide();
+        GetNode<Control>("%MatchLoading").Show();
+        GetNode<Button>("%LeaveMatch").Pressed += _network.LeaveMatch;
+        _network.AllScenesReady += OnAllScenesReady;
+        _network.SceneReady();
+    }
+
+    public override void _ExitTree()
+    {
+        _network.AllScenesReady -= OnAllScenesReady;
+    }
+
+    private void OnAllScenesReady()
+    {
+        // До получения снимка клиент не генерирует свою арену и не создаёт локального мага.
+        if (!GetNode<GameSession>("/root/GameSession").IsHost)
+        {
+            GetNode<Label>("%LoadingStatus").Text = "Все игроки готовы. Ожидаем карту от хоста…";
+            return;
+        }
+
+        StartArena();
+    }
+
+    private void StartArena()
     {
         try
         {
@@ -106,9 +140,12 @@ public partial class Match : Node2D
             _castModal.Submitted += OnAnswerSubmitted;
 
             RenderState();
+            GetNode<Control>("%MatchLoading").Hide();
+            GetNode<Control>("%ScreenLayout").Show();
         }
         catch (Exception exception)
         {
+            GetNode<Label>("%LoadingStatus").Text = "Не удалось загрузить арену.";
             GD.PushError($"Не удалось запустить арену: {exception}");
         }
     }

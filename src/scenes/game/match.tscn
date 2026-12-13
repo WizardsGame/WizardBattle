@@ -180,3 +180,27 @@ layout_mode = 2
 [node name="SpellSystem" type="Node" parent="." unique_id=1857105711]
 
 [node name="MatchState" type="Node" parent="." unique_id=1913172908]
+
+[node name="MatchLoading" type="CenterContainer" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="HUD/MatchLoading"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="LoadingStatus" type="Label" parent="HUD/MatchLoading/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ожидаем загрузки игроков…"
+horizontal_alignment = 1
+
+[node name="LeaveMatch" type="Button" parent="HUD/MatchLoading/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "В главное меню"

@@ -4,7 +4,6 @@ using WizardBattle.Session;
 public partial class LobbyWaiting : CanvasLayer
 {
     [Export] public string MainMenuScenePath = "res://src/scenes/main/main.tscn";
-    [Export] public string MatchScenePath = "res://src/scenes/game/match.tscn";
 
     private GameSession _session;
     private LobbyNetwork _network;
@@ -58,7 +57,6 @@ public partial class LobbyWaiting : CanvasLayer
     {
         if (_session != null) _session.PlayersChanged -= RenderPlayers;
         _network.HostDisconnected -= OnHostDisconnected;
-        if (_hostStatus != null) _network.StopHosting();
     }
 
     private void OpenRoom()
@@ -104,14 +102,19 @@ public partial class LobbyWaiting : CanvasLayer
     {
         if (_startButton.Disabled || !_session.IsHost || _session.Draft is null || !UpdateSettings()) return;
 
-        _session.StartMatch();
-        ChangeScene(MatchScenePath);
+        var error = GetNode<MatchNetwork>("/root/MatchNetwork").StartMatch();
+        if (error != Error.Ok)
+        {
+            _hostStatus.Text = "Не удалось запустить матч. Попробуйте ещё раз.";
+            GD.PushError($"Не удалось запустить матч: {error}");
+        }
     }
 
     private void ReturnToMainMenu()
     {
         if (ChangeScene(MainMenuScenePath))
         {
+            _network.StopHosting();
             _network.DisconnectClient();
             _session.EndSession();
         }

@@ -20,6 +20,7 @@ public partial class LobbyNetwork : Node
     private Timer _joinTimeout;
     private string _pendingName;
 
+    public bool IsHosting => _server != null;
     public bool IsJoining => _pendingName != null;
     public bool HasHostDisconnectNotice { get; private set; }
     public event Action JoinAccepted;
