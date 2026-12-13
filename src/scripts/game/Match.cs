@@ -13,7 +13,8 @@ public enum InputMode
 {
     Default, // Ожидание выбора
     WizardPlayerSelected, // Игрок выбрал себя, ждём клетку куда переместиться
-    CastingSpell // Выбрано заклинание, ждём цель заклинания
+    SpellPreview, // Показываем доступные цели до нажатия «Заклинание»
+    CastingSpell // Ждём цель заклинания
 }
 
 public partial class Match : Node2D
@@ -55,10 +56,11 @@ public partial class Match : Node2D
     private ModalLayer _castModal;
     private CastResolver _castResolver;
     private string _pendingWord;
+    private SpellOption _pendingOption;
+    private Dictionary<Vector2I, int> _spellTargets;
     private Vector2I? _pendingTargetCell;
     private int _castDurationSeconds;
     private readonly Dictionary<Vector2I, WordPickup> _pickups = new();
-    private readonly SortedSet<string> _inventory = new(StringComparer.Ordinal);
 
     //-------------------------------------------------------------
     public override void _Ready()
@@ -70,6 +72,7 @@ public partial class Match : Node2D
             _arenaCamera = GetNode<Camera2D>("%ArenaCamera");
             World.CellClicked += OnWorldCellClicked;
             World.CellHovered += OnWorldCellHovered;
+            _worldViewportContainer.MouseExited += () => OnWorldCellHovered(default, false);
 
             if (ArenaPaths is null || ArenaPaths.Length == 0)
                 throw new InvalidOperationException("Список ArenaPaths пуст.");
@@ -87,18 +90,23 @@ public partial class Match : Node2D
 
             _leftPanel = GetNode<MatchLeftPanel>("%LeftPanel");
             _leftPanel.MovementRequested += OnMovementRequested;
+            _leftPanel.OptionSelected += OnOptionSelected;
+            _leftPanel.SelectionCleared += () =>
+            {
+                if (!_castModal.Visible && _inputMode is InputMode.SpellPreview or InputMode.CastingSpell)
+                    ChangeInputMode(InputMode.Default);
+            };
             _leftPanel.SpellRequested += OnSpellRequested;
             UpdateHealth();
 
             _castModal = GetNode<ModalLayer>("HUD/ModalLayer");
             _castModal.Submitted += OnAnswerSubmitted;
-            _castModal.Cancelled += OnAnswerCancelled;
 
             var session = GetNode<GameSession>("/root/GameSession");
             _castDurationSeconds = session.MatchSettings?.TimeToWrite ?? session.Settings.TimeToWrite;
+            Registry?.Build();
             if (session.IsHost && session.Lesson is { } lesson && Registry != null && _wizardPlayer != null)
             {
-                Registry.Build();
                 _castResolver = new CastResolver(lesson, Registry);
                 SpawnPickups(lesson);
             }
@@ -136,6 +144,14 @@ public partial class Match : Node2D
 
     private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
     {
+        if (_castModal?.Visible == true) return;
+
+        if (_inputMode == InputMode.CastingSpell)
+        {
+            World.HoverSpellTarget(isWithinMap && _spellTargets.ContainsKey(hoveredCell) ? hoveredCell : null);
+            return;
+        }
+
         if (_inputMode != InputMode.WizardPlayerSelected)
             return;
 
@@ -214,16 +230,15 @@ public partial class Match : Node2D
                 break;
 
             case InputMode.CastingSpell:
-                var challenges = _castResolver.Offer(_pendingWord);
-                if (challenges.Count == 0)
+                if (!_spellTargets.ContainsKey(clickedCell))
                 {
-                    ChangeInputMode(InputMode.Default);
-                    _leftPanel.SetCastStatus("Для этого слова нет задания.");
+                    _leftPanel.SetCastStatus("Выберите подсвеченную клетку.");
                     break;
                 }
 
+                World.HoverSpellTarget(clickedCell);
                 _pendingTargetCell = clickedCell;
-                _castModal.ShowModal(challenges, _castDurationSeconds);
+                _castModal.ShowModal(_pendingWord, _pendingOption, _castDurationSeconds);
                 break;
         }
     }
@@ -235,13 +250,26 @@ public partial class Match : Node2D
         BeginWizardSelection(_wizardPlayer);
     }
 
-    private void OnSpellRequested(string word)
+    private void OnOptionSelected(string word, SpellOption option)
     {
-        if (_wizardPlayer == null || _castResolver == null || _castModal.Visible || !_inventory.Contains(word))
-            return;
+        if (_wizardPlayer == null || _castModal.Visible) return;
+
+        ChangeInputMode(InputMode.SpellPreview);
+        _pendingWord = word;
+        _pendingOption = option;
+        var spell = Registry.Get(option.SpellId);
+        _spellTargets = spell.GetTargets(BuildCastContext(_wizardPlayer.CurPosition));
+        World.ShowSpellTargets(_spellTargets.Keys);
+        _leftPanel.SetSpellEnabled(_spellTargets.Count > 0);
+        _leftPanel.SetCastStatus(_spellTargets.Count == 0 ? "Нет доступных целей." : string.Empty);
+    }
+
+    private void OnSpellRequested()
+    {
+        if (_inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
 
         ChangeInputMode(InputMode.CastingSpell);
-        _pendingWord = word;
+        _leftPanel.SetSpellEnabled(false);
         _leftPanel.SetCastStatus("Выберите клетку для заклинания.");
     }
 
@@ -285,10 +313,14 @@ public partial class Match : Node2D
         if (_inputMode == InputMode.WizardPlayerSelected)
             World?.ClearSelectionHighlights();
 
-        if (_inputMode == InputMode.CastingSpell)
+        if (_inputMode is InputMode.SpellPreview or InputMode.CastingSpell &&
+            nextMode is not (InputMode.SpellPreview or InputMode.CastingSpell))
         {
-            _castModal?.HideModal();
-            _castResolver?.ClearOffer();
+            World.ClearSelectionHighlights();
+            _leftPanel.ClearSelection();
+            _castModal.HideModal();
+            _spellTargets = null;
+            _pendingOption = null;
             _pendingWord = null;
             _pendingTargetCell = null;
             _leftPanel?.SetCastStatus(string.Empty);
@@ -375,25 +407,22 @@ public partial class Match : Node2D
 
     private void TryCollectPickupAt(Vector2I cell)
     {
-        if (!_pickups.TryGetValue(cell, out var pickup) || !_inventory.Add(pickup.Word)) return;
+        if (!_pickups.TryGetValue(cell, out var pickup) || !_castResolver.TryCollect(pickup.Word)) return;
 
         _pickups.Remove(cell);
         pickup.QueueFree();
-        _leftPanel.SetWords(_inventory);
+        _leftPanel.SetWords(_castResolver.Inventory, Registry);
     }
 
     private void OnAnswerSubmitted(string challengeId, string sentence)
     {
         if (_inputMode != InputMode.CastingSpell || _pendingTargetCell is not { } target ||
-            _pendingWord == null || !_inventory.Contains(_pendingWord))
+            _pendingOption?.ChallengeId != challengeId)
             return;
 
-        var result = _castResolver.Submit(new CastRequest(challengeId, sentence, target), BuildCastContext(target));
+        var result = _castResolver.Submit(_pendingWord, new CastRequest(challengeId, sentence, target), BuildCastContext(target));
         if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
-        {
-            _inventory.Remove(_pendingWord);
-            _leftPanel.SetWords(_inventory);
-        }
+            _leftPanel.SetWords(_castResolver.Inventory, Registry);
         if (result.Outcome == CastOutcome.Applied)
             TryCollectPickupAt(_wizardPlayer.CurPosition);
 
@@ -407,8 +436,6 @@ public partial class Match : Node2D
             _ => "Не удалось применить заклинание. Проверьте настройки урока."
         });
     }
-
-    private void OnAnswerCancelled() => ChangeInputMode(InputMode.Default);
 
     private void UpdateHealth()
     {

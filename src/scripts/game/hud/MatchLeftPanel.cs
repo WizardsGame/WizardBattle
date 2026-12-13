@@ -12,10 +12,12 @@ public partial class MatchLeftPanel : PanelContainer
     private Label _healthText;
     private Label _castStatus;
     private Button _spellButton;
-    private string _selectedWord;
+    private readonly ButtonGroup _spells = new();
 
     public event Action MovementRequested;
-    public event Action<string> SpellRequested;
+    public event Action<string, SpellOption> OptionSelected;
+    public event Action SelectionCleared;
+    public event Action SpellRequested;
 
     public override void _Ready()
     {
@@ -26,10 +28,16 @@ public partial class MatchLeftPanel : PanelContainer
         _spellButton = GetNode<Button>("%SpellButton");
         _spellButton.Disabled = true;
         GetNode<Button>("%MovementButton").Pressed += () => MovementRequested?.Invoke();
-        _spellButton.Pressed += () =>
-        {
-            if (_selectedWord != null) SpellRequested?.Invoke(_selectedWord);
-        };
+        _spellButton.Pressed += () => SpellRequested?.Invoke();
+    }
+
+    public void SetSpellEnabled(bool enabled) => _spellButton.Disabled = !enabled;
+
+    public void ClearSelection()
+    {
+        if (_spells.GetPressedButton() is { } selected)
+            selected.ButtonPressed = false;
+        SetSpellEnabled(false);
     }
 
     public void SetHealth(double current, double maximum)
@@ -41,29 +49,23 @@ public partial class MatchLeftPanel : PanelContainer
 
     public void SetCastStatus(string message) => _castStatus.Text = message;
 
-    public void SetWords(IEnumerable<string> words)
+    public void SetWords(IEnumerable<InventoryWordData> words, SpellRegistry registry)
     {
+        ClearSelection();
         foreach (var child in _inventoryList.GetChildren())
         {
             _inventoryList.RemoveChild(child);
             child.QueueFree();
         }
 
-        _selectedWord = null;
-        _spellButton.Disabled = true;
-        var group = new ButtonGroup();
+        var group = new ButtonGroup { AllowUnpress = true };
         foreach (var word in words)
         {
             var item = _inventoryWordScene.Instantiate<InventoryWord>();
-            item.SetWord(word);
-            item.ToggleMode = true;
-            item.ButtonGroup = group;
-            item.WordPressed += selected =>
-            {
-                _selectedWord = selected;
-                _spellButton.Disabled = false;
-            };
             _inventoryList.AddChild(item);
+            item.Setup(word, registry, group, _spells);
+            item.OptionSelected += (key, option) => OptionSelected?.Invoke(key, option);
+            item.Collapsed += () => SelectionCleared?.Invoke();
         }
     }
 }

@@ -8,6 +8,7 @@ public partial class MapView : Node2D
 {
 	private readonly HashSet<Vector2I> _reachableHighlightCells = new();
 	private MapData _currentMap;
+	private Vector2I? _hoveredTarget;
 
 	public event Action<Vector2I, MouseButton> CellClicked;
 	public event Action<Vector2I, bool> CellHovered;
@@ -20,6 +21,9 @@ public partial class MapView : Node2D
 
 	[Export]
 	public TileMapLayer Highlight { get; set; }
+
+	[Export]
+	public TileMapLayer SpellHighlight { get; set; }
 
 	public void Render(MapData map)
 	{
@@ -93,6 +97,26 @@ public partial class MapView : Node2D
 		RestoreReachableHighlights();
 	}
 
+	public void ShowSpellTargets(IEnumerable<Vector2I> cells)
+	{
+		_hoveredTarget = null;
+		SpellHighlight.Clear();
+		foreach (var cell in cells)
+			SpellHighlight.SetCell(cell, 0, Vector2I.Zero);
+	}
+
+	public void HoverSpellTarget(Vector2I? cell)
+	{
+		if (_hoveredTarget == cell) return;
+
+		if (_hoveredTarget is { } previous)
+			SpellHighlight.SetCell(previous, 0, Vector2I.Zero);
+
+		_hoveredTarget = cell;
+		if (cell is { } current)
+			SpellHighlight.SetCell(current, 0, Vector2I.Right);
+	}
+
 	public void ShowPathPreview(IReadOnlyList<Vector2I> path, Vector2I startCell)
 	{
 		if (Highlight == null) return;
@@ -133,6 +157,8 @@ public partial class MapView : Node2D
 	{
 		_reachableHighlightCells.Clear();
 		Highlight?.Clear();
+		_hoveredTarget = null;
+		SpellHighlight?.Clear();
 	}
 
 	private void RestoreReachableHighlights()

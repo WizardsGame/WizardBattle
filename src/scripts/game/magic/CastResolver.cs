@@ -5,40 +5,53 @@ using WizardBattle.Lessons;
 
 namespace WizardBattle.Game;
 
-// Локальный обработчик хоста. Экран получает только представления выданных заданий.
+// Один экземпляр на игрока. Эталоны остаются у хоста до расходования слова.
 internal sealed class CastResolver(SessionLesson lesson, SpellRegistry registry)
 {
     private const int MaxOptions = 3;
-    private readonly Dictionary<string, string> _offeredReferences = new(StringComparer.Ordinal);
+    private sealed record Entry(InventoryWordData Data, Dictionary<string, string> References);
+    private readonly SortedDictionary<string, Entry> _inventory = new(StringComparer.Ordinal);
 
-    public IReadOnlyList<ChallengeView> Offer(string word)
+    public IEnumerable<InventoryWordData> Inventory => _inventory.Values.Select(entry => entry.Data);
+
+    public bool TryCollect(string word)
     {
-        ClearOffer();
-        if (!lesson.SentencesByWord.TryGetValue(word, out var references))
-            return [];
+        if (_inventory.ContainsKey(word) || !lesson.SentencesByWord.TryGetValue(word, out var references))
+            return false;
 
-        var candidates = references.Where(reference => lesson.SpellIdBySentence.ContainsKey(reference) &&
-            SentenceMarkup.TryValidate(reference, out _)).ToArray();
+        var candidates = references.Where(reference =>
+            lesson.SpellIdBySentence.TryGetValue(reference, out var spellId) &&
+            registry.Get(spellId) != null && SentenceMarkup.TryValidate(reference, out _)).ToArray();
+        if (candidates.Length == 0) return false;
+
         Random.Shared.Shuffle(candidates.AsSpan());
-
-        var options = new List<ChallengeView>(Math.Min(MaxOptions, candidates.Length));
+        var answers = new Dictionary<string, string>(StringComparer.Ordinal);
+        var options = new List<SpellOption>();
         foreach (var reference in candidates.Take(MaxOptions))
         {
             var id = Guid.NewGuid().ToString("N");
-            _offeredReferences.Add(id, reference);
-            options.Add(new ChallengeView(id, word, SentenceMarkup.Mask(reference)));
+            answers.Add(id, reference);
+            options.Add(new SpellOption(id, lesson.SpellIdBySentence[reference], SentenceMarkup.Mask(reference)));
         }
 
-        return options;
+        _inventory.Add(word, new Entry(new InventoryWordData(word, options.AsReadOnly()), answers));
+        return true;
     }
 
-    public CastResult Submit(CastRequest request, CastContext context)
+    public CastResult Submit(string word, CastRequest request, CastContext context)
     {
-        if (string.IsNullOrEmpty(request.ChallengeId) ||
-            !_offeredReferences.TryGetValue(request.ChallengeId, out var reference))
+        if (string.IsNullOrEmpty(request.ChallengeId) || !_inventory.TryGetValue(word, out var entry) ||
+            !entry.References.TryGetValue(request.ChallengeId, out var reference))
             return CastResult.Rejected(null);
 
-        ClearOffer();
+        var result = Resolve(request, context, reference);
+        if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
+            _inventory.Remove(word);
+        return result;
+    }
+
+    private CastResult Resolve(CastRequest request, CastContext context, string reference)
+    {
         if (!lesson.SpellIdBySentence.TryGetValue(reference, out var spellId) ||
             registry.Get(spellId) is not { } spell)
             return CastResult.ConfigurationError();
@@ -57,6 +70,4 @@ internal sealed class CastResolver(SessionLesson lesson, SpellRegistry registry)
             ? CastResult.Miscast(punishment.Id)
             : CastResult.ConfigurationError();
     }
-
-    public void ClearOffer() => _offeredReferences.Clear();
 }

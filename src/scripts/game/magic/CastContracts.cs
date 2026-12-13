@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace WizardBattle.Game;
@@ -10,7 +11,9 @@ public enum CastOutcome
     ConfigurationError   // задание или заклинание не найдено — без наказания
 }
 
-public readonly record struct ChallengeView(string ChallengeId, string Word, string MaskedSentence);
+public sealed record InventoryWordData(string Word, IReadOnlyList<SpellOption> Options);
+
+public sealed record SpellOption(string ChallengeId, string SpellId, string MaskedSentence);
 
 public readonly record struct CastRequest(string ChallengeId, string SubmittedSentence, Vector2I TargetCell);
 

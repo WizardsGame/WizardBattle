@@ -3,25 +3,39 @@ using Godot;
 
 namespace WizardBattle.Game;
 
-public partial class InventoryWord : Button
+public partial class InventoryWord : VBoxContainer
 {
-    public event Action<string> WordPressed;
+    public event Action<string, SpellOption> OptionSelected;
+    public event Action Collapsed;
 
-    public string Word => Text;
-
-    public override void _Ready()
+    public void Setup(InventoryWordData data, SpellRegistry registry, ButtonGroup words, ButtonGroup spells)
     {
-        Alignment = HorizontalAlignment.Center;
-        Pressed += OnPressed;
-    }
+        var header = GetNode<Button>("%WordButton");
+        var options = GetNode<VBoxContainer>("%Options");
+        header.ButtonGroup = words;
+        header.Text = $"▶ {data.Word}";
+        header.Toggled += expanded =>
+        {
+            header.Text = $"{(expanded ? "▼" : "▶")} {data.Word}";
+            options.Visible = expanded;
+            if (!expanded) Collapsed?.Invoke();
+        };
 
-    public void SetWord(string word)
-    {
-        Text = word ?? string.Empty;
-    }
-
-    private void OnPressed()
-    {
-        WordPressed?.Invoke(Word);
+        // Нумерация различает варианты с одинаковым заклинанием.
+        foreach (var option in data.Options)
+        {
+            var button = new Button
+            {
+                Text = $"{options.GetChildCount() + 1}. {registry.Get(option.SpellId).SpellName}",
+                ToggleMode = true,
+                ButtonGroup = spells,
+                Alignment = HorizontalAlignment.Left,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(0, 36)
+            };
+            button.AddThemeColorOverride("font_pressed_color", new Color("90d5ff"));
+            button.Pressed += () => OptionSelected?.Invoke(data.Word, option);
+            options.AddChild(button);
+        }
     }
 }

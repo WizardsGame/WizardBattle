@@ -31,15 +31,8 @@ theme_override_font_sizes/font_size = 20
 text = "Слово"
 autowrap_mode = 3
 
-[node name="ChoiceList" type="VBoxContainer" parent="WindowContent"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 8
-
 [node name="AnswerScreen" type="MarginContainer" parent="WindowContent"]
 unique_name_in_owner = true
-visible = false
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/margin_left = 4
@@ -61,24 +54,8 @@ layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 2
 
-[node name="BackToChoicesButton" type="Button" parent="WindowContent/Actions"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(132, 50)
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "К вариантам"
-
-[node name="CancelButton" type="Button" parent="WindowContent/Actions"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(132, 50)
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Отмена"
-
 [node name="SpeakButton" type="Button" parent="WindowContent/Actions" unique_id=597002023]
 unique_name_in_owner = true
-visible = false
 custom_minimum_size = Vector2(150, 50)
 layout_mode = 2
 size_flags_horizontal = 3
