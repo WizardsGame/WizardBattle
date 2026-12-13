@@ -31,6 +31,8 @@ public partial class MatchLeftPanel : PanelContainer
         _spellButton.Pressed += () => SpellRequested?.Invoke();
     }
 
+    public void SetMovementEnabled(bool enabled) => GetNode<Button>("%MovementButton").Disabled = !enabled;
+
     public void SetSpellEnabled(bool enabled) => _spellButton.Disabled = !enabled;
 
     public void ClearSelection()
@@ -59,7 +61,7 @@ public partial class MatchLeftPanel : PanelContainer
         }
     }
 
-    public void ShowPlayers(IEnumerable<WizardState> players)
+    public void ShowPlayers(IEnumerable<WizardSnapshot> players)
     {
         GetNode<Control>("%HealthCenter").Hide();
         GetNode<Control>("%ActionButtons").Hide();

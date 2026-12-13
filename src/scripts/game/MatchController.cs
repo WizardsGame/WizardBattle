@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using WizardBattle.Lessons;
 using WizardBattle.Maps;
+using WizardBattle.Session;
 
 namespace WizardBattle.Game;
 
@@ -14,6 +15,7 @@ internal sealed class MatchController
     private const int PickupCopiesPerWord = 5;
 
     private readonly SpellRegistry _registry;
+    private readonly LobbySettings _settings;
     private readonly Dictionary<int, WizardState> _wizards = new();
     private readonly Dictionary<int, CastResolver> _resolvers = new();
     private readonly Dictionary<Vector2I, string> _pickups = new();
@@ -21,6 +23,17 @@ internal sealed class MatchController
     public MapData Map { get; }
     public IReadOnlyDictionary<int, WizardState> Wizards => _wizards;
     public IReadOnlyDictionary<Vector2I, string> Pickups => _pickups;
+
+    public MatchSnapshot CreateSnapshot() => new(
+        Map.Id,
+        _settings,
+        _wizards.Select(pair =>
+        {
+            var wizard = pair.Value;
+            return new WizardSnapshot(pair.Key, wizard.Name, wizard.CurPosition.X, wizard.CurPosition.Y,
+                wizard.Health, wizard.MaxHealth);
+        }).ToArray(),
+        _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray());
 
     public static MapData LoadArena(string[] paths, int index)
     {
@@ -32,10 +45,11 @@ internal sealed class MatchController
         return new MapLoader().Load(paths[index == -1 ? Random.Shared.Next(paths.Length) : index]);
     }
 
-    public MatchController(MapData map, IReadOnlyDictionary<int, string> players, int speed,
+    public MatchController(MapData map, IReadOnlyDictionary<int, string> players, LobbySettings settings,
         SpellRegistry registry, SessionLesson lesson)
     {
         Map = map;
+        _settings = settings;
         _registry = registry;
         registry?.Build();
 
@@ -54,7 +68,7 @@ internal sealed class MatchController
         {
             var cell = cells.Contains(start) ? start : cells[0];
             cells.Remove(cell);
-            _wizards.Add(id, new WizardState(name, cell, speed));
+            _wizards.Add(id, new WizardState(name, cell, settings.PlayerSpeed));
             if (lesson != null && registry != null)
                 _resolvers.Add(id, new CastResolver(lesson, registry));
         }

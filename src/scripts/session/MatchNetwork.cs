@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using System.Text.Json;
+using WizardBattle.Game;
 
 namespace WizardBattle.Session;
 
@@ -18,6 +20,7 @@ public partial class MatchNetwork : Node
     public bool IsLoading { get; private set; }
     public bool AreScenesReady { get; private set; }
     public event Action AllScenesReady;
+    public event Action<MatchSnapshot> SnapshotReceived;
 
     public override void _Ready()
     {
@@ -93,11 +96,11 @@ public partial class MatchNetwork : Node
         TryFinishLoading();
     }
 
-    private void SendToPlayers(StringName method)
+    private void SendToPlayers(StringName method, params Variant[] args)
     {
         foreach (var id in _session.Players.Keys)
         {
-            if (RpcId(id, method) == Error.Ok) continue;
+            if (RpcId(id, method, args) == Error.Ok) continue;
             GD.PushWarning($"Не удалось отправить {method} игроку {id}.");
             Multiplayer.MultiplayerPeer.DisconnectPeer(id);
         }
@@ -118,6 +121,32 @@ public partial class MatchNetwork : Node
         IsLoading = false;
         AreScenesReady = true;
         AllScenesReady?.Invoke();
+    }
+
+    public void SendSnapshot(MatchSnapshot snapshot)
+    {
+        if (!_lobby.IsHosting || !AreScenesReady) return;
+        SendToPlayers(MethodName.ReceiveSnapshot, JsonSerializer.Serialize(snapshot));
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveSnapshot(string json)
+    {
+        if (_session.IsHost || !AreScenesReady) return;
+
+        try
+        {
+            var snapshot = JsonSerializer.Deserialize<MatchSnapshot>(json);
+            if (snapshot?.Settings == null || snapshot.Wizards == null || snapshot.Pickups == null)
+                throw new JsonException("Неполное состояние матча.");
+
+            SnapshotReceived?.Invoke(snapshot);
+        }
+        catch (JsonException exception)
+        {
+            GD.PushError($"Ошибка чтения состояния матча: {exception.Message}");
+            Callable.From(LeaveMatch).CallDeferred();
+        }
     }
 
     private void OnHostDisconnected()

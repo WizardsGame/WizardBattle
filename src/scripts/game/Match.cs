@@ -18,7 +18,7 @@ public enum InputMode
 public partial class Match : Node2D
 {
     // При запуске без гостей оставляем локальный режим для тестирования.
-    private const int LocalPlayerId = 1;
+    private int _localPlayerId = 1;
     private bool _spectating;
 
     [Export]
@@ -38,7 +38,7 @@ public partial class Match : Node2D
     [Export]
     public int ArenaIndex { get; set; } = -1;
 
-    public MapData CurrentMap => _controller?.Map;
+    public MapData CurrentMap { get; private set; }
 
     [Export] public SpellRegistry Registry { get; set; }
 
@@ -47,7 +47,7 @@ public partial class Match : Node2D
     private MatchNetwork _network;
     private MatchController _controller;
     private readonly Dictionary<int, Wizard> _wizardViews = new();
-    private WizardState LocalWizard => _controller.Wizards[LocalPlayerId];
+    private WizardSnapshot _localWizard;
     private MovementRange _movement;
     private SubViewportContainer _worldViewportContainer;
     private ArenaCamera _arenaCamera;
@@ -64,6 +64,25 @@ public partial class Match : Node2D
     public override void _Ready()
     {
         _network = GetNode<MatchNetwork>("/root/MatchNetwork");
+        _worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
+        _arenaCamera = GetNode<ArenaCamera>("%ArenaCamera");
+        _leftPanel = GetNode<MatchLeftPanel>("%LeftPanel");
+        _castModal = GetNode<ModalLayer>("HUD/ModalLayer");
+
+        World.CellClicked += OnWorldCellClicked;
+        World.CellHovered += OnWorldCellHovered;
+        _worldViewportContainer.MouseExited += () => OnWorldCellHovered(default, false);
+        _leftPanel.MovementRequested += OnMovementRequested;
+        _leftPanel.OptionSelected += OnOptionSelected;
+        _leftPanel.SelectionCleared += () =>
+        {
+            if (!_castModal.Visible && _inputMode is InputMode.SpellPreview or InputMode.CastingSpell)
+                ChangeInputMode(InputMode.Default);
+        };
+        _leftPanel.SpellRequested += OnSpellRequested;
+        _castModal.Submitted += OnAnswerSubmitted;
+
+        GetNode<Button>("%LeaveMatch").Pressed += _network.LeaveMatch;
         if (!_network.IsLoading)
         {
             StartArena();
@@ -72,82 +91,86 @@ public partial class Match : Node2D
 
         GetNode<Control>("%ScreenLayout").Hide();
         GetNode<Control>("%MatchLoading").Show();
-        GetNode<Button>("%LeaveMatch").Pressed += _network.LeaveMatch;
-        _network.AllScenesReady += OnAllScenesReady;
+        _network.AllScenesReady += StartArena;
+        _network.SnapshotReceived += ApplySnapshot;
         _network.SceneReady();
     }
 
     public override void _ExitTree()
     {
-        _network.AllScenesReady -= OnAllScenesReady;
-    }
-
-    private void OnAllScenesReady()
-    {
-        // До получения снимка клиент не генерирует свою арену и не создаёт локального мага.
-        if (!GetNode<GameSession>("/root/GameSession").IsHost)
-        {
-            GetNode<Label>("%LoadingStatus").Text = "Все игроки готовы. Ожидаем карту от хоста…";
-            return;
-        }
-
-        StartArena();
+        _network.AllScenesReady -= StartArena;
+        _network.SnapshotReceived -= ApplySnapshot;
     }
 
     private void StartArena()
     {
+        var session = GetNode<GameSession>("/root/GameSession");
+        if (!session.IsHost)
+        {
+            _localPlayerId = Multiplayer.GetUniqueId();
+            _leftPanel.SetMovementEnabled(false);
+            GetNode<Label>("%LoadingStatus").Text = "Ожидаем карту от хоста…";
+            return;
+        }
+
         try
         {
-            _worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
-            _arenaCamera = GetNode<ArenaCamera>("%ArenaCamera");
-            World.CellClicked += OnWorldCellClicked;
-            World.CellHovered += OnWorldCellHovered;
-            _worldViewportContainer.MouseExited += () => OnWorldCellHovered(default, false);
-
-            var session = GetNode<GameSession>("/root/GameSession");
-            var settings = session.MatchSettings ?? session.Settings;
-            _castDurationSeconds = settings.TimeToWrite;
-            _spectating = session.IsHost && session.Players.Count > 0;
+            _spectating = session.Players.Count > 0;
             var players = _spectating
                 ? session.Players
-                : new Dictionary<int, string> { [LocalPlayerId] = "Игрок" };
+                : new Dictionary<int, string> { [_localPlayerId] = "Игрок" };
             _controller = new MatchController(MatchController.LoadArena(ArenaPaths, ArenaIndex),
-                players, settings.PlayerSpeed, Registry, session.IsHost ? session.Lesson : null);
-            World.Render(CurrentMap);
+                players, session.MatchSettings ?? session.Settings, Registry, session.Lesson);
+            PublishState();
+        }
+        catch (Exception exception)
+        {
+            ShowLoadError(exception);
+        }
+    }
 
-            var wizards = World.GetNode<Node2D>("Wizards");
-            foreach (int id in _controller.Wizards.Keys)
+    private void PublishState()
+    {
+        var snapshot = _controller.CreateSnapshot();
+        ApplySnapshot(snapshot);
+        if (_spectating) _network.SendSnapshot(snapshot);
+    }
+
+    private void ApplySnapshot(MatchSnapshot snapshot)
+    {
+        try
+        {
+            if (CurrentMap == null)
             {
-                var view = WizardScene.Instantiate<Wizard>();
-                view.Name = $"Wizard_{id}";
-                wizards.AddChild(view);
-                _wizardViews.Add(id, view);
+                // Путь к файлу выбираем только из локального списка арен.
+                var loader = new MapLoader();
+                CurrentMap = _controller?.Map ?? ArenaPaths.Select(loader.Load)
+                    .FirstOrDefault(map => map.Id == snapshot.ArenaId)
+                    ?? throw new InvalidOperationException($"Нет арены {snapshot.ArenaId}.");
+
+                GetNode<GameSession>("/root/GameSession").ApplyMatchSettings(snapshot.Settings);
+                _castDurationSeconds = snapshot.Settings.TimeToWrite;
+                World.Render(CurrentMap);
+                if (_spectating)
+                    _arenaCamera.ShowOverview(World.Ground, new Vector2I(CurrentMap.Width, CurrentMap.Height));
             }
-            if (_spectating)
-                _arenaCamera.ShowOverview(World.Ground, new Vector2I(CurrentMap.Width, CurrentMap.Height));
 
-            _leftPanel = GetNode<MatchLeftPanel>("%LeftPanel");
-            _leftPanel.MovementRequested += OnMovementRequested;
-            _leftPanel.OptionSelected += OnOptionSelected;
-            _leftPanel.SelectionCleared += () =>
-            {
-                if (!_castModal.Visible && _inputMode is InputMode.SpellPreview or InputMode.CastingSpell)
-                    ChangeInputMode(InputMode.Default);
-            };
-            _leftPanel.SpellRequested += OnSpellRequested;
-
-            _castModal = GetNode<ModalLayer>("HUD/ModalLayer");
-            _castModal.Submitted += OnAnswerSubmitted;
-
-            RenderState();
+            RenderState(snapshot);
             GetNode<Control>("%MatchLoading").Hide();
             GetNode<Control>("%ScreenLayout").Show();
         }
         catch (Exception exception)
         {
-            GetNode<Label>("%LoadingStatus").Text = "Не удалось загрузить арену.";
-            GD.PushError($"Не удалось запустить арену: {exception}");
+            ShowLoadError(exception);
         }
+    }
+
+    private void ShowLoadError(Exception exception)
+    {
+        GetNode<Control>("%ScreenLayout").Hide();
+        GetNode<Control>("%MatchLoading").Show();
+        GetNode<Label>("%LoadingStatus").Text = "Не удалось загрузить арену.";
+        GD.PushError($"Не удалось запустить арену: {exception}");
     }
 
     private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
@@ -171,7 +194,7 @@ public partial class Match : Node2D
 
     private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
     {
-        if (_spectating || CurrentMap == null || _castModal?.Visible == true)
+        if (_controller == null || _spectating || CurrentMap == null || _castModal?.Visible == true)
             return;
 
         GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
@@ -204,13 +227,13 @@ public partial class Match : Node2D
         switch (_inputMode)
         {
             case InputMode.Default:
-                if (clickedCell == LocalWizard.CurPosition)
+                if (clickedCell == _localWizard.CurPosition)
                     OnMovementRequested();
                 break;
 
             case InputMode.SelectingDestination:
-                if (_controller.TryMove(LocalPlayerId, clickedCell))
-                    RenderState();
+                if (_controller.TryMove(_localPlayerId, clickedCell))
+                    PublishState();
                 ChangeInputMode(InputMode.Default);
                 break;
 
@@ -230,21 +253,21 @@ public partial class Match : Node2D
 
     private void OnMovementRequested()
     {
-        if (_spectating || _castModal.Visible || LocalWizard.Health == 0) return;
+        if (_controller == null || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
         _leftPanel.SetCastStatus(string.Empty);
         ChangeInputMode(InputMode.SelectingDestination);
-        _movement = _controller.GetMovementRange(LocalPlayerId);
+        _movement = _controller.GetMovementRange(_localPlayerId);
         World.ShowHighlight(_movement.Cells);
     }
 
     private void OnOptionSelected(string word, SpellOption option)
     {
-        if (_spectating || _castModal.Visible || LocalWizard.Health == 0) return;
+        if (_controller == null || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
 
         ChangeInputMode(InputMode.SpellPreview);
         _pendingWord = word;
         _pendingOption = option;
-        _spellTargets = _controller.GetSpellTargets(LocalPlayerId, option.SpellId);
+        _spellTargets = _controller.GetSpellTargets(_localPlayerId, option.SpellId);
         World.ShowSpellTargets(_spellTargets.Keys);
         _leftPanel.SetSpellEnabled(_spellTargets.Count > 0);
         _leftPanel.SetCastStatus(_spellTargets.Count == 0 ? "Нет доступных целей." : string.Empty);
@@ -261,7 +284,7 @@ public partial class Match : Node2D
 
     private void UpdatePathPreview(Vector2I targetCell)
     {
-        World.ShowPathPreview(_movement.GetPathTo(targetCell), LocalWizard.CurPosition);
+        World.ShowPathPreview(_movement.GetPathTo(targetCell), _localWizard.CurPosition);
     }
 
     private void ChangeInputMode(InputMode nextMode)
@@ -295,27 +318,39 @@ public partial class Match : Node2D
         GD.Print($"Клетка {cellData.GetType().Name}");
     }
 
-    private void RenderState()
+    private void RenderState(MatchSnapshot snapshot)
     {
-        foreach (var (id, wizard) in _controller.Wizards)
-            _wizardViews[id].Render(wizard, World.Ground, _wizardViews.Count > 1 || _spectating);
+        var wizards = World.GetNode<Node2D>("Wizards");
+        foreach (var wizard in snapshot.Wizards)
+        {
+            if (!_wizardViews.TryGetValue(wizard.PlayerId, out var view))
+            {
+                view = WizardScene.Instantiate<Wizard>();
+                view.Name = $"Wizard_{wizard.PlayerId}";
+                wizards.AddChild(view);
+                _wizardViews.Add(wizard.PlayerId, view);
+            }
+            view.Render(wizard, World.Ground, _spectating || _controller == null);
+        }
 
         if (_spectating)
-            _leftPanel.ShowPlayers(_controller.Wizards.Values);
+            _leftPanel.ShowPlayers(snapshot.Wizards);
         else
         {
-            _arenaCamera.GlobalPosition = _wizardViews[LocalPlayerId].GlobalPosition;
+            _localWizard = snapshot.Wizards.Single(w => w.PlayerId == _localPlayerId);
+            _arenaCamera.GlobalPosition = _wizardViews[_localPlayerId].GlobalPosition;
             RenderPlayerHud();
         }
 
-        foreach (var cell in _pickups.Keys.Except(_controller.Pickups.Keys).ToArray())
+        var words = snapshot.Pickups.ToDictionary(item => item.Cell, item => item.Word);
+        foreach (var cell in _pickups.Keys.Except(words.Keys).ToArray())
         {
             _pickups[cell].QueueFree();
             _pickups.Remove(cell);
         }
 
         var parent = World.GetNode<Node2D>("Pickups");
-        foreach (var (cell, word) in _controller.Pickups)
+        foreach (var (cell, word) in words)
         {
             if (_pickups.ContainsKey(cell)) continue;
             var pickup = new WordPickup();
@@ -327,8 +362,10 @@ public partial class Match : Node2D
 
     private void RenderPlayerHud()
     {
-        _leftPanel.SetHealth(LocalWizard.Health, LocalWizard.MaxHealth);
-        var inventory = _controller.InventoryFor(LocalPlayerId).ToArray();
+        _leftPanel.SetHealth(_localWizard.Health, _localWizard.MaxHealth);
+        if (_controller == null) return;
+
+        var inventory = _controller.InventoryFor(_localPlayerId).ToArray();
         if (!_displayedWords.SequenceEqual(inventory))
         {
             _leftPanel.SetWords(inventory, Registry);
@@ -342,9 +379,9 @@ public partial class Match : Node2D
             _pendingOption?.ChallengeId != challengeId)
             return;
 
-        var result = _controller.SubmitCast(LocalPlayerId, new CastRequest(challengeId, sentence, target));
+        var result = _controller.SubmitCast(_localPlayerId, new CastRequest(challengeId, sentence, target));
         ChangeInputMode(InputMode.Default);
-        RenderState();
+        PublishState();
         _leftPanel.SetCastStatus(result.Outcome switch
         {
             CastOutcome.Applied => "Заклинание применено.",
