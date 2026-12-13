@@ -7,7 +7,7 @@ public partial class MagicBolt : Magic
 {
     // Значения зададаются в файле ресурса.
 
-    protected override bool AllowsOccupant(Wizard occupant) => occupant != null;
+    protected override bool AllowsOccupant(WizardState occupant) => occupant != null;
 
     public override bool Cast(CastContext ctx)
     {

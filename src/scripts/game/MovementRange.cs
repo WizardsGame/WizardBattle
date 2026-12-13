@@ -1,53 +1,26 @@
 using Godot;
 using System;
 using System.Collections.Generic;
-using WizardBattle.Game;
 using WizardBattle.Maps;
 
-namespace WizardBattle.Player;
+namespace WizardBattle.Game;
 
-// Маг управляемый игроком (singleton)
-public partial class WizardPlayer : Wizard
+// Результат одного расчёта. Предпросмотр пути не меняет состояние матча.
+internal sealed class MovementRange
 {
-    public static WizardPlayer Instance { get; private set; }
+    private readonly Vector2I _origin;
     private readonly Dictionary<Vector2I, Vector2I> _cameFrom = new();
-    // Кэш последней рассчитанной зоны досягаемости
-    private readonly Dictionary<Vector2I, int> _reachableCells = new();
+    public Dictionary<Vector2I, int> Cells { get; } = new();
 
-    public override void _Ready()
+    public MovementRange(MapData map, WizardState wizard, Func<Vector2I, WizardState> findWizardAt)
     {
-        base._Ready();
-
-        if (Instance != null && Instance != this)
-        {
-            QueueFree(); // Защита от создания дубликатов
-            return;
-        }
-        Instance = this;
-    }
-
-    public override void _ExitTree()
-    {
-        base._ExitTree();
-        if (Instance == this)
-        {
-            Instance = null;
-        }
-    }
-
-    // Алгоритм Дейкстры для расчета доступных клеток с учетом SpeedCost и Weight.
-    public Dictionary<Vector2I, int> CalculateReachableCells(MapData map, List<Wizard> otherWizards)
-    {
-        //GD.Print($"дальность {speedTile}");
-        _reachableCells.Clear();
-        _cameFrom.Clear();
-
+        _origin = wizard.CurPosition;
         var weights = new Dictionary<Vector2I, int>();
         var openSet = new List<(Vector2I Pos, int Cost)>();
 
-        _reachableCells[CurPosition] = 0;
-        weights[CurPosition] = map.Cells[CurPosition.X, CurPosition.Y].Weight;
-        openSet.Add((CurPosition, 0));
+        Cells[_origin] = 0;
+        weights[_origin] = map.Cells[_origin.X, _origin.Y].Weight;
+        openSet.Add((_origin, 0));
 
         var directions = new Vector2I[]
         {
@@ -70,7 +43,7 @@ public partial class WizardPlayer : Wizard
             var current = openSet[0];
             openSet.RemoveAt(0);
 
-            if (current.Cost > speedTile) continue;
+            if (current.Cost > wizard.Speed) continue;
 
             foreach (var dir in directions)
             {
@@ -83,21 +56,21 @@ public partial class WizardPlayer : Wizard
                 if (!cell.IsWalkable) continue;
 
                 // Проверка, не занята ли клетка другими игроками
-                if (otherWizards.Exists(w => w.CurPosition == neighborPos))
+                if (findWizardAt(neighborPos) != null)
                     continue;
 
                 int newCost = current.Cost + cell.SpeedCost;
                 int newWeight = weights[current.Pos] + cell.Weight;
 
-                if (newCost <= speedTile)
+                if (newCost <= wizard.Speed)
                 {
-                    bool isBetterPath = !_reachableCells.ContainsKey(neighborPos) ||
-                                        newCost < _reachableCells[neighborPos] ||
-                                        (newCost == _reachableCells[neighborPos] && newWeight > weights[neighborPos]);
+                    bool isBetterPath = !Cells.ContainsKey(neighborPos) ||
+                                        newCost < Cells[neighborPos] ||
+                                        (newCost == Cells[neighborPos] && newWeight > weights[neighborPos]);
 
                     if (isBetterPath)
                     {
-                        _reachableCells[neighborPos] = newCost;
+                        Cells[neighborPos] = newCost;
                         weights[neighborPos] = newWeight;
                         _cameFrom[neighborPos] = current.Pos; // Запоминаем шаг для восстановления пути
                         openSet.Add((neighborPos, newCost));
@@ -106,8 +79,7 @@ public partial class WizardPlayer : Wizard
             }
         }
 
-        _reachableCells.Remove(CurPosition); // Исключаем стартовую клетку
-        return _reachableCells;
+        Cells.Remove(_origin); // Исключаем стартовую клетку
     }
 
 
@@ -115,10 +87,10 @@ public partial class WizardPlayer : Wizard
     public List<Vector2I> GetPathTo(Vector2I targetCell)
     {
         var path = new List<Vector2I>();
-        if (!_reachableCells.ContainsKey(targetCell)) return path;
+        if (!Cells.ContainsKey(targetCell)) return path;
 
         var current = targetCell;
-        while (current != CurPosition)
+        while (current != _origin)
         {
             path.Add(current);
             if (_cameFrom.TryGetValue(current, out var next))
@@ -133,7 +105,4 @@ public partial class WizardPlayer : Wizard
         path.Reverse(); // Переворачиваем, чтобы путь шел от старта к цели
         return path;
     }
-
-    // Проверяет именно последний рассчитанный диапазон, не запуская новый поиск пути.
-    public bool IsCellReachable(Vector2I targetCell) => _reachableCells.ContainsKey(targetCell);
 }

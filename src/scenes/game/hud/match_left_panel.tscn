@@ -27,10 +27,12 @@ theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 24
 
 [node name="PanelLayout" type="VBoxContainer" parent="PanelMargin" unique_id=780505439]
+propagate_maximum_size = false
 layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="HealthCenter" type="CenterContainer" parent="PanelMargin/PanelLayout" unique_id=780505440]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="HealthDisplay" type="Control" parent="PanelMargin/PanelLayout/HealthCenter" unique_id=780505441]
@@ -91,6 +93,7 @@ layout_mode = 2
 autowrap_mode = 3
 
 [node name="ActionButtons" type="VBoxContainer" parent="PanelMargin/PanelLayout" unique_id=780505444]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 

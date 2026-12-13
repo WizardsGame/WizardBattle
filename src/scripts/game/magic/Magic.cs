@@ -28,7 +28,7 @@ public abstract partial class Magic : Resource
     public abstract bool Cast(CastContext ctx);
 
     protected virtual bool CanTargetSelf => false;
-    protected virtual bool AllowsOccupant(Wizard occupant) => true;
+    protected virtual bool AllowsOccupant(WizardState occupant) => true;
 
     // Учитываем дальность, видимость и требования конкретного эффекта к цели.
     public virtual Dictionary<Vector2I, int> GetTargets(CastContext ctx)

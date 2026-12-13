@@ -9,7 +9,7 @@ public partial class Heal : Magic
     // Значения зададаются в файле ресурса.
 
     protected override bool CanTargetSelf => true;
-    protected override bool AllowsOccupant(Wizard occupant) => occupant != null;
+    protected override bool AllowsOccupant(WizardState occupant) => occupant != null;
 
     public override bool Cast(CastContext ctx)
     {

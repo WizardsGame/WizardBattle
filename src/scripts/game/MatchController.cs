@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using WizardBattle.Lessons;
+using WizardBattle.Maps;
+
+namespace WizardBattle.Game;
+
+// Правила матча на хосте. Идентификатор игрока передаёт вызывающая сторона.
+internal sealed class MatchController
+{
+    // TODO: заменить тестовое количество экземпляров правилами спавна слов.
+    private const int PickupCopiesPerWord = 5;
+
+    private readonly SpellRegistry _registry;
+    private readonly Dictionary<int, WizardState> _wizards = new();
+    private readonly Dictionary<int, CastResolver> _resolvers = new();
+    private readonly Dictionary<Vector2I, string> _pickups = new();
+
+    public MapData Map { get; }
+    public IReadOnlyDictionary<int, WizardState> Wizards => _wizards;
+    public IReadOnlyDictionary<Vector2I, string> Pickups => _pickups;
+
+    public static MapData LoadArena(string[] paths, int index)
+    {
+        if (paths is null || paths.Length == 0)
+            throw new InvalidOperationException("Список ArenaPaths пуст.");
+        if (index < -1 || index >= paths.Length)
+            throw new InvalidOperationException("ArenaIndex должен быть -1 или индексом из ArenaPaths.");
+
+        return new MapLoader().Load(paths[index == -1 ? Random.Shared.Next(paths.Length) : index]);
+    }
+
+    public MatchController(MapData map, IReadOnlyDictionary<int, string> players, int speed,
+        SpellRegistry registry, SessionLesson lesson)
+    {
+        Map = map;
+        _registry = registry;
+        registry?.Build();
+
+        var cells = new List<Vector2I>();
+        for (int y = 0; y < map.Height; y++)
+            for (int x = 0; x < map.Width; x++)
+                if (map.Cells[x, y].IsWalkable)
+                    cells.Add(new Vector2I(x, y));
+
+        if (cells.Count < players.Count)
+            throw new InvalidOperationException("На карте недостаточно мест для игроков.");
+
+        // Сохраняем стартовую клетку локального матча, если она доступна.
+        var start = new Vector2I(1, 1);
+        foreach (var (id, name) in players)
+        {
+            var cell = cells.Contains(start) ? start : cells[0];
+            cells.Remove(cell);
+            _wizards.Add(id, new WizardState(name, cell, speed));
+            if (lesson != null && registry != null)
+                _resolvers.Add(id, new CastResolver(lesson, registry));
+        }
+
+        if (lesson != null && registry != null)
+            SpawnPickups(lesson, cells.ToArray());
+    }
+
+    private void SpawnPickups(SessionLesson lesson, Vector2I[] cells)
+    {
+        Random.Shared.Shuffle(cells.AsSpan());
+        var words = lesson.SentencesByWord
+            .Where(entry => entry.Value.Any(reference => CastResolver.IsAvailable(lesson, _registry, reference)))
+            .Select(entry => entry.Key)
+            .ToArray();
+
+        int index = 0;
+        for (int copy = 0; copy < PickupCopiesPerWord; copy++)
+        {
+            foreach (var word in words)
+            {
+                if (index == cells.Length)
+                {
+                    GD.PushWarning("На карте не хватило свободных клеток для всех экземпляров слов.");
+                    return;
+                }
+                _pickups.Add(cells[index++], word);
+            }
+        }
+    }
+
+    public IEnumerable<InventoryWordData> InventoryFor(int playerId) =>
+        _resolvers.TryGetValue(playerId, out var resolver) ? resolver.Inventory : [];
+
+    private WizardState FindWizardAt(Vector2I cell) =>
+        _wizards.Values.FirstOrDefault(wizard => wizard.CurPosition == cell);
+
+    public MovementRange GetMovementRange(int playerId) => new(Map, _wizards[playerId], FindWizardAt);
+
+    public bool TryMove(int playerId, Vector2I target)
+    {
+        // Предпросмотр мог устареть, поэтому проверяем достижимость по текущей карте.
+        if (!_wizards.TryGetValue(playerId, out var wizard) || wizard.Health == 0 ||
+            !Map.IsWithinBoundary(target) || !GetMovementRange(playerId).Cells.ContainsKey(target))
+            return false;
+
+        wizard.CurPosition = target;
+        TryCollect(playerId, target);
+        return true;
+    }
+
+    private void TryCollect(int playerId, Vector2I cell)
+    {
+        if (_pickups.TryGetValue(cell, out var word) && _resolvers[playerId].TryCollect(word))
+            _pickups.Remove(cell);
+    }
+
+    private CastContext BuildContext(WizardState caster, Vector2I cell) => new()
+    {
+        Caster = caster,
+        TargetCell = cell,
+        TargetWizard = FindWizardAt(cell),
+        Map = Map,
+        FindWizardAt = FindWizardAt
+    };
+
+    public Dictionary<Vector2I, int> GetSpellTargets(int playerId, string spellId)
+    {
+        var caster = _wizards[playerId];
+        if (caster.Health == 0 || _registry?.Get(spellId) is not { } spell) return [];
+        return spell.GetTargets(BuildContext(caster, caster.CurPosition));
+    }
+
+    public CastResult SubmitCast(int playerId, CastRequest request)
+    {
+        if (!_resolvers.TryGetValue(playerId, out var resolver) || _wizards[playerId].Health == 0 ||
+            !Map.IsWithinBoundary(request.TargetCell))
+            return CastResult.Rejected(null);
+
+        var caster = _wizards[playerId];
+        var result = resolver.Submit(request, BuildContext(caster, request.TargetCell));
+        if (result.Outcome == CastOutcome.Applied)
+            TryCollect(playerId, caster.CurPosition);
+
+        return result;
+    }
+}
