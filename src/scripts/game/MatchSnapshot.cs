@@ -8,10 +8,15 @@ namespace WizardBattle.Game;
 public sealed record MatchSnapshot(
     string ArenaId,
     LobbySettings Settings,
+    TurnSnapshot Turn,
     WizardSnapshot[] Wizards,
     PickupSnapshot[] Pickups);
 
-public sealed record WizardSnapshot(int PlayerId, string Name, int X, int Y, int Health, int MaxHealth)
+public sealed record TurnSnapshot(int Round, int? ActivePlayerId, bool HasMoved, bool HasCast,
+    double TurnSecondsLeft, double? WriteSecondsLeft);
+
+public sealed record WizardSnapshot(int PlayerId, string Name, int X, int Y, int Health, int MaxHealth,
+    bool IsConnected)
 {
     [JsonIgnore] public Vector2I CurPosition => new(X, Y);
 }

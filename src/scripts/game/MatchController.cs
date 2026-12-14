@@ -17,22 +17,26 @@ internal sealed class MatchController
 
     private readonly SpellRegistry _registry;
     private readonly LobbySettings _settings;
+    private readonly IReadOnlyDictionary<int, string> _connectedPlayers;
     private readonly Dictionary<int, WizardState> _wizards = new();
     private readonly Dictionary<int, CastResolver> _resolvers = new();
     private readonly Dictionary<Vector2I, string> _pickups = new();
 
     public MapData Map { get; }
+    public TurnManager Turns { get; }
     public IReadOnlyDictionary<int, WizardState> Wizards => _wizards;
     public IReadOnlyDictionary<Vector2I, string> Pickups => _pickups;
 
     public MatchSnapshot CreateSnapshot() => new(
         Map.Id,
         _settings,
+        new TurnSnapshot(Turns.Round, Turns.ActivePlayerId, Turns.HasMoved, Turns.HasCast,
+            Turns.TurnSecondsLeft, Turns.IsWriting ? Turns.WriteSecondsLeft : null),
         _wizards.Select(pair =>
         {
             var wizard = pair.Value;
             return new WizardSnapshot(pair.Key, wizard.Name, wizard.CurPosition.X, wizard.CurPosition.Y,
-                wizard.Health, wizard.MaxHealth);
+                wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key));
         }).ToArray(),
         _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray());
 
@@ -51,6 +55,8 @@ internal sealed class MatchController
     {
         Map = map;
         _settings = settings;
+        // В сетевом матче это живой список GameSession, а состав магов сохраняется до конца.
+        _connectedPlayers = players;
         _registry = registry;
         registry?.Build();
 
@@ -72,6 +78,9 @@ internal sealed class MatchController
             if (lesson != null && registry != null)
                 _resolvers.Add(id, new CastResolver(lesson, registry));
         }
+
+        Turns = new TurnManager(_wizards.Keys, settings.MaxRound, settings.TimePerTurn, settings.TimeToWrite,
+            id => _connectedPlayers.ContainsKey(id) && _wizards[id].Health > 0);
 
         if (lesson != null && registry != null)
             SpawnPickups(lesson, cells.Except(starts).ToArray());
@@ -143,11 +152,12 @@ internal sealed class MatchController
     {
         collected = false;
         // Предпросмотр мог устареть, поэтому проверяем достижимость по текущей карте.
-        if (!_wizards.TryGetValue(playerId, out var wizard) || wizard.Health == 0 ||
+        if (!Turns.CanMove(playerId) || !_wizards.TryGetValue(playerId, out var wizard) ||
             !Map.IsWithinBoundary(target) || !GetMovementRange(wizard).Cells.ContainsKey(target))
             return false;
 
         wizard.CurPosition = target;
+        Turns.RecordMove();
         collected = TryCollect(playerId, target);
         return true;
     }
@@ -164,17 +174,39 @@ internal sealed class MatchController
         FindWizardAt = FindWizardAt
     };
 
-    public CastResult SubmitCast(int playerId, CastRequest request)
+    public bool TryStartChallenge(int playerId, int round, string challengeId, Vector2I target)
     {
-        if (!_resolvers.TryGetValue(playerId, out var resolver) || _wizards[playerId].Health == 0 ||
-            !Map.IsWithinBoundary(request.TargetCell))
-            return CastResult.Rejected(null);
+        if (Turns.Round != round || !Turns.CanCast(playerId) ||
+            !_resolvers.TryGetValue(playerId, out var resolver) || !Map.IsWithinBoundary(target) ||
+            !resolver.CanStart(challengeId, BuildContext(_wizards[playerId], target))) return false;
+
+        // Цель фиксирует хост. Черновик ответа не включаем в публичный снимок.
+        return Turns.TryStartChallenge(playerId, new CastRequest(challengeId, string.Empty, target));
+    }
+
+    public CastResult? ResolveChallenge()
+    {
+        // Отключение уже могло попасть в GameSession до отложенного обновления очереди.
+        if (Turns.SkipUnavailablePlayer() || Turns.ActivePlayerId is not int playerId ||
+            Turns.Challenge is not { } request) return null;
 
         var caster = _wizards[playerId];
-        var result = resolver.Submit(request, BuildContext(caster, request.TargetCell));
-        if (result.Outcome == CastOutcome.Applied)
-            TryCollect(playerId, caster.CurPosition);
-
+        var result = CastResult.ConfigurationError();
+        try
+        {
+            result = _resolvers[playerId].Submit(request, BuildContext(caster, request.TargetCell));
+            if (result.Outcome == CastOutcome.Applied)
+                TryCollect(playerId, caster.CurPosition);
+        }
+        catch (Exception exception)
+        {
+            GD.PushError($"Ошибка применения заклинания игрока {playerId}: {exception}");
+        }
+        finally
+        {
+            Turns.FinishChallenge(result.Outcome is CastOutcome.Applied or CastOutcome.Miscast);
+            Turns.SkipUnavailablePlayer();
+        }
         return result;
     }
 }

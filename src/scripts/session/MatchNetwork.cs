@@ -22,13 +22,18 @@ public partial class MatchNetwork : Node
     private string _notice;
     private bool _closing;
     private bool _sceneReady;
+    private bool _waitingForArena;
     public bool IsLoading { get; private set; }
     public bool AreScenesReady { get; private set; }
     public event Action AllScenesReady;
+    public event Action AllArenasReady;
     public event Action<MatchSnapshot> SnapshotReceived;
-    public event Action<int, Vector2I> MoveRequested;
+    public event Action<int, int, Vector2I> MoveRequested;
     public event Action<bool> MoveResolved;
-    public event Action<int, CastRequest> CastRequested;
+    public event Action<int, int> EndTurnRequested;
+    public event Action<bool> EndTurnResolved;
+    public event Action<int, int, string, Vector2I> ChallengeRequested;
+    public event Action<int, string, string, bool> AnswerReceived;
     public event Action<CastOutcome> CastResolved;
     public event Action<InventoryWordData[]> InventoryReceived;
 
@@ -113,19 +118,27 @@ public partial class MatchNetwork : Node
             if (_pending.Count == 0) Callable.From(LeaveMatch).CallDeferred();
             return;
         }
-        if (!IsLoading) return;
+        if (!IsLoading && !_waitingForArena) return;
         if (_session.Players.Count == 0)
         {
             FailMatch("Все игроки покинули комнату во время загрузки.");
             return;
         }
-        _pending.RemoveWhere(id => !_session.Players.ContainsKey(id));
-        Callable.From(TryFinishLoading).CallDeferred();
+        _pending.RemoveWhere(id => id != HostId && !_session.Players.ContainsKey(id));
+        if (_waitingForArena)
+            Callable.From(TryStartTurns).CallDeferred();
+        else
+            Callable.From(TryFinishLoading).CallDeferred();
     }
 
     private void OnLoadTimeout()
     {
-        if (!_lobby.IsHosting || !IsLoading || _closing) return;
+        if (!_lobby.IsHosting || (!IsLoading && !_waitingForArena) || _closing) return;
+        if (_pending.Contains(HostId))
+        {
+            FailMatch("Хост не успел подготовить арену.");
+            return;
+        }
         foreach (var id in _pending.ToArray())
         {
             GD.PushWarning($"Игрок {id} не подтвердил загрузку матча.");
@@ -164,7 +177,42 @@ public partial class MatchNetwork : Node
         if (_closing || !IsLoading || !_sceneReady) return;
         IsLoading = false;
         AreScenesReady = true;
+        if (_lobby.IsHosting && _session.Players.Count > 0)
+        {
+            // Сцены загружены. Теперь ждём первый кадр с картой и магами.
+            _waitingForArena = true;
+            _pending.UnionWith(_session.Players.Keys);
+            _pending.Add(HostId);
+            _loadTimeout.Start();
+        }
         AllScenesReady?.Invoke();
+    }
+
+    public void ArenaReady()
+    {
+        if (!AreScenesReady || _closing) return;
+        if (_session.IsHost)
+        {
+            _pending.Remove(HostId);
+            TryStartTurns();
+        }
+        else if (RpcId(HostId, MethodName.ConfirmArenaReady) != Error.Ok)
+            Callable.From(LeaveMatch).CallDeferred();
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ConfirmArenaReady()
+    {
+        if (!_waitingForArena || !_pending.Remove(Multiplayer.GetRemoteSenderId())) return;
+        TryStartTurns();
+    }
+
+    private void TryStartTurns()
+    {
+        if (!_waitingForArena || _closing || _pending.Count != 0) return;
+        _waitingForArena = false;
+        _loadTimeout.Stop();
+        AllArenasReady?.Invoke();
     }
 
     public void SendSnapshot(MatchSnapshot snapshot)
@@ -181,7 +229,8 @@ public partial class MatchNetwork : Node
         try
         {
             var snapshot = JsonSerializer.Deserialize<MatchSnapshot>(json);
-            if (snapshot?.Settings == null || snapshot.Wizards == null || snapshot.Pickups == null)
+            if (snapshot?.Settings == null || snapshot.Turn == null ||
+                snapshot.Wizards == null || snapshot.Pickups == null)
                 throw new JsonException("Неполное состояние матча.");
 
             SnapshotReceived?.Invoke(snapshot);
@@ -193,18 +242,45 @@ public partial class MatchNetwork : Node
         }
     }
 
-    public Error RequestMove(Vector2I target)
+    public Error RequestEndTurn(int round)
     {
         if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
-        return RpcId(HostId, MethodName.ReceiveMove, target);
+        return RpcId(HostId, MethodName.ReceiveEndTurn, round);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveMove(Vector2I target)
+    private void ReceiveEndTurn(int round)
     {
         int playerId = Multiplayer.GetRemoteSenderId();
         if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
-        MoveRequested?.Invoke(playerId, target);
+        EndTurnRequested?.Invoke(playerId, round);
+    }
+
+    public void SendEndTurnResult(int playerId, bool accepted)
+    {
+        if (AreScenesReady)
+            SendToPlayer(playerId, MethodName.ReceiveEndTurnResult, accepted);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveEndTurnResult(bool accepted)
+    {
+        if (!_session.IsHost && AreScenesReady)
+            EndTurnResolved?.Invoke(accepted);
+    }
+
+    public Error RequestMove(int round, Vector2I target)
+    {
+        if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
+        return RpcId(HostId, MethodName.ReceiveMove, round, target);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveMove(int round, Vector2I target)
+    {
+        int playerId = Multiplayer.GetRemoteSenderId();
+        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
+        MoveRequested?.Invoke(playerId, round, target);
     }
 
     public void SendMoveResult(int playerId, bool accepted)
@@ -220,18 +296,32 @@ public partial class MatchNetwork : Node
             MoveResolved?.Invoke(accepted);
     }
 
-    public Error RequestCast(CastRequest request)
+    public Error RequestChallenge(int round, string challengeId, Vector2I target)
     {
         if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
-        return RpcId(HostId, MethodName.ReceiveCast, request.ChallengeId, request.SubmittedSentence, request.TargetCell);
+        return RpcId(HostId, MethodName.ReceiveChallenge, round, challengeId, target);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveCast(string challengeId, string sentence, Vector2I target)
+    private void ReceiveChallenge(int round, string challengeId, Vector2I target)
     {
         int playerId = Multiplayer.GetRemoteSenderId();
         if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
-        CastRequested?.Invoke(playerId, new CastRequest(challengeId, sentence, target));
+        ChallengeRequested?.Invoke(playerId, round, challengeId, target);
+    }
+
+    public Error SendAnswer(string challengeId, string sentence, bool submit)
+    {
+        if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
+        return RpcId(HostId, MethodName.ReceiveAnswer, challengeId, sentence, submit);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveAnswer(string challengeId, string sentence, bool submit)
+    {
+        int playerId = Multiplayer.GetRemoteSenderId();
+        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
+        AnswerReceived?.Invoke(playerId, challengeId, sentence, submit);
     }
 
     public void SendCastResult(int playerId, CastOutcome outcome)
@@ -282,6 +372,7 @@ public partial class MatchNetwork : Node
     {
         if (_closing) return;
         _closing = true;
+        _waitingForArena = false;
         _notice = message;
         _loadTimeout.Stop();
         AreScenesReady = false;
@@ -336,6 +427,7 @@ public partial class MatchNetwork : Node
         IsLoading = false;
         AreScenesReady = false;
         _sceneReady = false;
+        _waitingForArena = false;
         _pending.Clear();
         _lobby.StopHosting();
         _lobby.DisconnectClient();

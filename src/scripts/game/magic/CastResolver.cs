@@ -40,6 +40,14 @@ internal sealed class CastResolver(SessionLesson lesson, SpellRegistry registry)
         return true;
     }
 
+    public bool CanStart(string challengeId, CastContext context)
+    {
+        if (string.IsNullOrEmpty(challengeId)) return false;
+        var option = Inventory.SelectMany(word => word.Options).FirstOrDefault(o => o.ChallengeId == challengeId);
+        return option != null && registry.Get(option.SpellId) is { } spell &&
+            spell.CanTarget(context.Map, context.Caster.CurPosition, context.TargetCell, context.TargetWizard != null);
+    }
+
     public CastResult Submit(CastRequest request, CastContext context)
     {
         if (string.IsNullOrEmpty(request.ChallengeId))

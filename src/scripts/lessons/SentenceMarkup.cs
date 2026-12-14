@@ -6,6 +6,7 @@ namespace WizardBattle.Lessons;
 public static class SentenceMarkup
 {
     public const string BlankMarker = "##";
+    public const int MaxSentenceLength = 4096;
 
     // Эталон уже прошёл TryValidate. Каждый ответ занимает нечётный сегмент.
     public static string Mask(string reference)
@@ -33,7 +34,9 @@ public static class SentenceMarkup
             parts[2 * i + 2] = segments[i + 1];
         }
 
-        sentence = string.Concat(parts);
+        var filled = string.Concat(parts);
+        if (filled.Length > MaxSentenceLength) return false;
+        sentence = filled;
         return true;
     }
 
@@ -43,6 +46,12 @@ public static class SentenceMarkup
         if (string.IsNullOrWhiteSpace(sentence))
         {
             error = "Введите предложение.";
+            return false;
+        }
+
+        if (sentence.Length > MaxSentenceLength)
+        {
+            error = $"Предложение не должно превышать {MaxSentenceLength} символов.";
             return false;
         }
 
