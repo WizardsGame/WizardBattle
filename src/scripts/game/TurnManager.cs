@@ -9,7 +9,7 @@ namespace WizardBattle.Game;
 // Порядок фиксируем один раз. Перед каждым ходом проверяем, кто ещё может ходить.
 internal sealed class TurnManager
 {
-    private readonly int[] _order;
+    private int[] _order = [];
     private readonly int _maxRound;
     private readonly Func<int, bool> _canPlay;
     private readonly Stopwatch _clock = new();
@@ -28,19 +28,19 @@ internal sealed class TurnManager
     public double TurnSecondsLeft => IsWriting ? _turnBudget : Math.Max(0, _turnBudget - _clock.Elapsed.TotalSeconds);
     public double WriteSecondsLeft => IsWriting ? Math.Max(0, _timeToWrite - _clock.Elapsed.TotalSeconds) : 0;
 
-    public TurnManager(IEnumerable<int> players, int maxRound, int timePerTurn, int timeToWrite,
+    public TurnManager(int maxRound, int timePerTurn, int timeToWrite,
         Func<int, bool> canPlay)
     {
-        _order = players.ToArray();
         _maxRound = maxRound;
         _timePerTurn = timePerTurn;
         _timeToWrite = timeToWrite;
         _canPlay = canPlay;
     }
 
-    public void Start()
+    public void Start(IEnumerable<int> players)
     {
         if (Round != 0) return;
+        _order = players.ToArray();
         Round = 1;
         Advance();
     }
@@ -100,19 +100,26 @@ internal sealed class TurnManager
         return true;
     }
 
-    private void Advance()
+    public void Stop()
     {
         Challenge = null;
         _clock.Reset();
         _turnBudget = 0;
         HasMoved = false;
         HasCast = false;
+        _index = -1;
+    }
+
+    private void Advance()
+    {
+        int previous = _index;
+        Stop();
 
         // Не больше одного обхода, даже если выбыли все игроки.
         for (int step = 1; step <= _order.Length; step++)
         {
-            int next = (_index + step) % _order.Length;
-            bool newRound = next <= _index;
+            int next = (previous + step) % _order.Length;
+            bool newRound = next <= previous;
             if (newRound && Round >= _maxRound) break;
             if (!_canPlay(_order[next])) continue;
 
@@ -122,7 +129,5 @@ internal sealed class TurnManager
             _clock.Start();
             return;
         }
-
-        _index = -1;
     }
 }

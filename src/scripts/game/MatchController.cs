@@ -21,13 +21,17 @@ internal sealed class MatchController
     private readonly Dictionary<int, WizardState> _wizards = new();
     private readonly Dictionary<int, CastResolver> _resolvers = new();
     private readonly Dictionary<Vector2I, string> _pickups = new();
+    private int _eliminationOrder;
+    private MatchSnapshot _finalSnapshot;
 
     public MapData Map { get; }
     public TurnManager Turns { get; }
     public IReadOnlyDictionary<int, WizardState> Wizards => _wizards;
     public IReadOnlyDictionary<Vector2I, string> Pickups => _pickups;
 
-    public MatchSnapshot CreateSnapshot() => new(
+    public MatchSnapshot CreateSnapshot() => _finalSnapshot ?? BuildSnapshot(null);
+
+    private MatchSnapshot BuildSnapshot(MatchResult result) => new(
         Map.Id,
         _settings,
         new TurnSnapshot(Turns.Round, Turns.ActivePlayerId, Turns.HasMoved, Turns.HasCast,
@@ -36,9 +40,11 @@ internal sealed class MatchController
         {
             var wizard = pair.Value;
             return new WizardSnapshot(pair.Key, wizard.Name, wizard.CurPosition.X, wizard.CurPosition.Y,
-                wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key));
+                wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key),
+                wizard.EliminationOrder, wizard.EliminationReason);
         }).ToArray(),
-        _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray());
+        _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray(),
+        result);
 
     public static MapData LoadArena(string[] paths, int index)
     {
@@ -55,7 +61,7 @@ internal sealed class MatchController
     {
         Map = map;
         _settings = settings;
-        // В сетевом матче это живой список GameSession, а состав магов сохраняется до конца.
+        // Состав магов фиксируем при первом ходе, подключения отслеживаем до конца матча.
         _connectedPlayers = players;
         _registry = registry;
         registry?.Build();
@@ -79,8 +85,8 @@ internal sealed class MatchController
                 _resolvers.Add(id, new CastResolver(lesson, registry));
         }
 
-        Turns = new TurnManager(_wizards.Keys, settings.MaxRound, settings.TimePerTurn, settings.TimeToWrite,
-            id => _connectedPlayers.ContainsKey(id) && _wizards[id].Health > 0);
+        Turns = new TurnManager(settings.MaxRound, settings.TimePerTurn, settings.TimeToWrite,
+            id => _connectedPlayers.ContainsKey(id) && _wizards[id].IsAlive);
 
         if (lesson != null && registry != null)
             SpawnPickups(lesson, cells.Except(starts).ToArray());
@@ -142,8 +148,115 @@ internal sealed class MatchController
     public IEnumerable<InventoryWordData> InventoryFor(int playerId) =>
         _resolvers.TryGetValue(playerId, out var resolver) ? resolver.Inventory : [];
 
+    public void StartTurns()
+    {
+        if (Turns.Round != 0) return;
+        RemoveAbsentPlayers();
+        Turns.Start(_wizards.Keys);
+        ProcessEliminations();
+    }
+
+    private void RemoveAbsentPlayers()
+    {
+        // Кто не дождался старта, не занимает место в очереди и итоговой таблице.
+        foreach (int id in _wizards.Keys.Except(_connectedPlayers.Keys).ToArray())
+        {
+            _wizards.Remove(id);
+            _resolvers.Remove(id);
+        }
+    }
+
+    public bool TryEndTurn(int playerId, int round)
+    {
+        if (Turns.Round != round || !Turns.TryEndTurn(playerId)) return false;
+        CheckRoundLimit();
+        return true;
+    }
+
+    public bool TryExpireTurn()
+    {
+        if (!Turns.TryExpireTurn()) return false;
+        CheckRoundLimit();
+        return true;
+    }
+
+    private void CheckRoundLimit()
+    {
+        if (Turns.ActivePlayerId == null && Turns.Round >= _settings.MaxRound)
+            Finish(MatchEndReason.RoundLimit);
+    }
+
+    public int? OnPlayersChanged()
+    {
+        if (Turns.Round == 0)
+        {
+            RemoveAbsentPlayers();
+            return null;
+        }
+
+        ProcessEliminations();
+        if (Turns.ActivePlayerId is not int casterId || Turns.Challenge is not { } challenge)
+            return null;
+
+        // Для заклинаний по области пустая клетка может оставаться допустимой целью.
+        var context = BuildContext(_wizards[casterId], challenge.TargetCell);
+        if (_resolvers[casterId].CanStart(challenge.ChallengeId, context)) return null;
+
+        Turns.FinishChallenge(spent: false);
+        return casterId;
+    }
+
+    private void ProcessEliminations()
+    {
+        if (_finalSnapshot != null) return;
+        // Все погибшие от одного действия выбывают одновременно, независимо от порядка обхода клеток.
+        int? order = null;
+        foreach (var (id, wizard) in _wizards)
+        {
+            if (wizard.EliminationOrder != null || (wizard.IsAlive && _connectedPlayers.ContainsKey(id)))
+                continue;
+
+            order ??= ++_eliminationOrder;
+            wizard.Eliminate(order.Value, wizard.IsAlive ? EliminationReason.Disconnected : EliminationReason.Death);
+            _resolvers.Remove(id);
+        }
+
+        int alive = _wizards.Values.Count(w => w.IsAlive);
+        if (_connectedPlayers.Count == 0)
+            Finish(MatchEndReason.AllDisconnected);
+        else if (alive == 0)
+            Finish(MatchEndReason.AllEliminated);
+        // При запуске с одним магом оставляем возможность играть до лимита раундов.
+        else if (alive == 1 && _wizards.Count > 1)
+            Finish(MatchEndReason.LastWizardStanding);
+        else if (Turns.SkipUnavailablePlayer())
+            CheckRoundLimit();
+    }
+
+    private void Finish(MatchEndReason reason)
+    {
+        Turns.Stop();
+        // Живые идут по убыванию HP, затем выбывшие от последнего к первому.
+        // Одинаковый результат даёт общее место, например 1, 2, 2, 4.
+        var groups = _wizards
+            .OrderByDescending(pair => pair.Value.Health)
+            .ThenByDescending(pair => pair.Value.EliminationOrder)
+            .GroupBy(pair => (pair.Value.Health, pair.Value.EliminationOrder));
+        var standings = new List<PlayerStanding>();
+        foreach (var group in groups)
+        {
+            int place = standings.Count + 1;
+            foreach (var player in group)
+                standings.Add(new PlayerStanding(player.Key, place));
+        }
+
+        int? winnerId = reason == MatchEndReason.LastWizardStanding ? standings[0].PlayerId : null;
+        // Выход из комнаты после финала не должен менять результат или HP победителя.
+        _finalSnapshot = BuildSnapshot(new MatchResult(reason, winnerId, standings.ToArray()));
+    }
+
     private WizardState FindWizardAt(Vector2I cell) =>
-        _wizards.Values.FirstOrDefault(wizard => wizard.CurPosition == cell);
+        _wizards.Values.FirstOrDefault(wizard => wizard.IsAlive && wizard.CurPosition == cell);
 
     private MovementRange GetMovementRange(WizardState wizard) =>
         new(Map, wizard.CurPosition, wizard.Speed, cell => FindWizardAt(cell) != null);
@@ -186,8 +299,8 @@ internal sealed class MatchController
 
     public CastResult? ResolveChallenge()
     {
-        // Отключение уже могло попасть в GameSession до отложенного обновления очереди.
-        if (Turns.SkipUnavailablePlayer() || Turns.ActivePlayerId is not int playerId ||
+        ProcessEliminations();
+        if (Turns.ActivePlayerId is not int playerId ||
             Turns.Challenge is not { } request) return null;
 
         var caster = _wizards[playerId];
@@ -195,7 +308,7 @@ internal sealed class MatchController
         try
         {
             result = _resolvers[playerId].Submit(request, BuildContext(caster, request.TargetCell));
-            if (result.Outcome == CastOutcome.Applied)
+            if (caster.IsAlive && result.Outcome == CastOutcome.Applied)
                 TryCollect(playerId, caster.CurPosition);
         }
         catch (Exception exception)
@@ -205,7 +318,7 @@ internal sealed class MatchController
         finally
         {
             Turns.FinishChallenge(result.Outcome is CastOutcome.Applied or CastOutcome.Miscast);
-            Turns.SkipUnavailablePlayer();
+            ProcessEliminations();
         }
         return result;
     }

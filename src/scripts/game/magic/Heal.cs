@@ -13,7 +13,7 @@ public partial class Heal : Magic
 
     public override bool Cast(CastContext ctx)
     {
-        if (ctx.TargetWizard == null)
+        if (ctx.TargetWizard is not { IsAlive: true })
         {
             GD.Print($"не попал исцелением");
             return false;

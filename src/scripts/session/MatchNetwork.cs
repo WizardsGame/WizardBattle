@@ -12,6 +12,7 @@ public partial class MatchNetwork : Node
 {
     private const int HostId = 1;
     private const string MatchPath = "res://src/scenes/game/match.tscn";
+    private const string ResultsPath = "res://src/scenes/game/match_results.tscn";
     private const string MenuPath = "res://src/scenes/main/main.tscn";
 
     private GameSession _session;
@@ -25,6 +26,8 @@ public partial class MatchNetwork : Node
     private bool _waitingForArena;
     public bool IsLoading { get; private set; }
     public bool AreScenesReady { get; private set; }
+    public MatchSnapshot FinalSnapshot { get; private set; }
+    public int LocalPlayerId { get; private set; }
     public event Action AllScenesReady;
     public event Action AllArenasReady;
     public event Action<MatchSnapshot> SnapshotReceived;
@@ -112,10 +115,10 @@ public partial class MatchNetwork : Node
     private void OnPlayersChanged()
     {
         if (!_lobby.IsHosting) return;
-        if (_closing)
+        if (_closing || FinalSnapshot != null)
         {
             _pending.RemoveWhere(id => !_session.Players.ContainsKey(id));
-            if (_pending.Count == 0) Callable.From(LeaveMatch).CallDeferred();
+            if (_closing && _pending.Count == 0) Callable.From(LeaveMatch).CallDeferred();
             return;
         }
         if (!IsLoading && !_waitingForArena) return;
@@ -219,6 +222,44 @@ public partial class MatchNetwork : Node
     {
         if (!_lobby.IsHosting || !AreScenesReady) return;
         SendToPlayers(MethodName.ReceiveSnapshot, JsonSerializer.Serialize(snapshot));
+    }
+
+    public void ShowResults(MatchSnapshot snapshot, int localPlayerId)
+    {
+        if (FinalSnapshot != null || _closing) return;
+        FinalSnapshot = snapshot;
+        LocalPlayerId = localPlayerId;
+        if (_lobby.IsHosting)
+        {
+            _pending.UnionWith(_session.Players.Keys);
+            SendSnapshot(snapshot);
+        }
+        else if (!_session.IsHost)
+        {
+            var error = RpcId(HostId, MethodName.ConfirmResults);
+            if (error != Error.Ok)
+                GD.PushWarning($"Не удалось подтвердить получение результатов матча: {error}.");
+        }
+
+        AreScenesReady = false;
+        Callable.From(OpenResults).CallDeferred();
+    }
+
+    private void OpenResults()
+    {
+        if (FinalSnapshot == null) return;
+        if (GetTree().ChangeSceneToFile(ResultsPath) != Error.Ok)
+        {
+            _notice = "Не удалось открыть результаты матча.";
+            LeaveMatch();
+        }
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ConfirmResults()
+    {
+        if (!_lobby.IsHosting || FinalSnapshot == null || !_pending.Remove(Multiplayer.GetRemoteSenderId())) return;
+        if (_closing && _pending.Count == 0) Callable.From(LeaveMatch).CallDeferred();
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -368,6 +409,13 @@ public partial class MatchNetwork : Node
         return message;
     }
 
+    public void CloseEmptyMatch()
+    {
+        if (!_lobby.IsHosting || !AreScenesReady || _session.Players.Count != 0) return;
+        _notice = "Все игроки отключились. Матч завершён.";
+        LeaveMatch();
+    }
+
     public void FailMatch(string message = "Не удалось загрузить арену. Матч отменён.")
     {
         if (_closing) return;
@@ -413,14 +461,29 @@ public partial class MatchNetwork : Node
 
     private void OnHostDisconnected()
     {
+        if (FinalSnapshot != null)
+        {
+            // После получения итогов каждый игрок закрывает таблицу самостоятельно.
+            _lobby.TakeHostDisconnectNotice();
+            return;
+        }
         if (IsLoading || AreScenesReady || _closing)
             Callable.From(LeaveMatch).CallDeferred();
     }
 
     public void LeaveMatch()
     {
-        if (!IsLoading && !AreScenesReady && !_closing) return;
+        if (!IsLoading && !AreScenesReady && !_closing && FinalSnapshot == null) return;
+        // Если хост вышел первым, даём клиентам до трёх секунд на получение итогов.
+        if (FinalSnapshot != null && !_closing && _pending.Count > 0)
+        {
+            _closing = true;
+            _closeTimeout.Start();
+            return;
+        }
 
+        FinalSnapshot = null;
+        LocalPlayerId = 0;
         _loadTimeout.Stop();
         _closeTimeout.Stop();
         _closing = false;
