@@ -6,7 +6,8 @@
 [ext_resource type="TileSet" uid="uid://bkmh84mhy0hhg" path="res://src/assets/wall_tile/tile_map/wall.tres" id="2_dmjg0"]
 [ext_resource type="Resource" uid="uid://2w18wkxpmhpy" path="res://src/assets/magic/spell_registry.tres" id="2_khimi"]
 [ext_resource type="Script" uid="uid://b3rbvxa8pa6v2" path="res://src/scripts/game/Match.cs" id="4_match"]
-[ext_resource type="PackedScene" uid="uid://5k5l45s2l75e" path="res://src/scenes/player/wizardPlayer.tscn" id="6_d3hki"]
+[ext_resource type="Script" uid="uid://cdyuenct6ebuw" path="res://src/scripts/game/ArenaCamera.cs" id="6_camera"]
+[ext_resource type="PackedScene" uid="uid://5k5l45s2l75e" path="res://src/scenes/player/wizard.tscn" id="6_d3hki"]
 [ext_resource type="Texture2D" uid="uid://ektkdia8d7k8" path="res://src/assets/highlinght/atlases/choose.png" id="6_iwhwh"]
 [ext_resource type="PackedScene" uid="uid://dd77h7osixnc4" path="res://src/scenes/game/hud/match_left_panel.tscn" id="7_iwhwh"]
 [ext_resource type="PackedScene" uid="uid://wptaq3kxu35w" path="res://src/scenes/game/cast_spell_window.tscn" id="8_khimi"]
@@ -48,6 +49,7 @@ shader_parameter/tint_color = Color(0, 0, 0, 0.35)
 script = ExtResource("4_match")
 World = NodePath("HUD/ScreenLayout/ArenaSplit/WorldArea/WorldViewportContainer/WorldViewport/World")
 Registry = ExtResource("2_khimi")
+WizardScene = ExtResource("6_d3hki")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=172260040]
 
@@ -62,6 +64,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="ArenaSplit" type="HSplitContainer" parent="HUD/ScreenLayout" unique_id=837001319]
+dragger_visibility = 2
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -121,8 +124,6 @@ tile_set = ExtResource("2_dmjg0")
 [node name="Wizards" type="Node2D" parent="HUD/ScreenLayout/ArenaSplit/WorldArea/WorldViewportContainer/WorldViewport/World" unique_id=196619447]
 unique_name_in_owner = true
 
-[node name="WizardPlayer" parent="HUD/ScreenLayout/ArenaSplit/WorldArea/WorldViewportContainer/WorldViewport/World/Wizards" unique_id=55087306 instance=ExtResource("6_d3hki")]
-
 [node name="Highlight" type="TileMapLayer" parent="HUD/ScreenLayout/ArenaSplit/WorldArea/WorldViewportContainer/WorldViewport/World" unique_id=1026202990]
 tile_set = SubResource("TileSet_h8qtk")
 
@@ -132,9 +133,8 @@ tile_set = ExtResource("1_targets")
 
 [node name="ArenaCamera" type="Camera2D" parent="HUD/ScreenLayout/ArenaSplit/WorldArea/WorldViewportContainer/WorldViewport/World" unique_id=1625554576]
 unique_name_in_owner = true
-position = Vector2(400, 320)
-enabled = false
-zoom = Vector2(0.75, 0.75)
+zoom = Vector2(2, 2)
+script = ExtResource("6_camera")
 
 [node name="ModalLayer" type="Control" parent="HUD" unique_id=1253841378 node_paths=PackedStringArray("_castSpellWindow")]
 visible = false
@@ -173,10 +173,26 @@ mouse_default_cursor_shape = 8
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=269317906]
+[node name="MatchLoading" type="CenterContainer" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="TurnManager" type="Node" parent="." unique_id=475044912]
+[node name="Content" type="VBoxContainer" parent="HUD/MatchLoading"]
+layout_mode = 2
+theme_override_constants/separation = 16
 
-[node name="SpellSystem" type="Node" parent="." unique_id=1857105711]
+[node name="LoadingStatus" type="Label" parent="HUD/MatchLoading/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ожидаем загрузки игроков…"
+horizontal_alignment = 1
 
-[node name="MatchState" type="Node" parent="." unique_id=1913172908]
+[node name="LeaveMatch" type="Button" parent="HUD/MatchLoading/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "В главное меню"

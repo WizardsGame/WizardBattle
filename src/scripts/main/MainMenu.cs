@@ -19,9 +19,12 @@ public partial class MainMenu : Control
 		createLobbyButton.Pressed += OnCreateLobbyButtonPressed;
 		settingsButton.Pressed += OnSettingsButtonPressed;
 
+		var message = GetNode<MatchNetwork>("/root/MatchNetwork").TakeNotice();
 		if (GetNode<LobbyNetwork>("/root/LobbyNetwork").TakeHostDisconnectNotice())
+			message ??= "Связь с хостом потеряна.";
+		if (message != null)
 		{
-			var notice = new AcceptDialog { DialogText = "Связь с хостом потеряна." };
+			var notice = new AcceptDialog { DialogText = message };
 			AddChild(notice);
 			notice.PopupCentered();
 		}

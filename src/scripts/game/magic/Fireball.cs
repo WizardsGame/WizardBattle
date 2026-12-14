@@ -28,7 +28,7 @@ public partial class Fireball : Magic
 
                 // Видимость от центра взрыва, а не от кастера.
                 if (!IgnoresLineOfSight &&
-                !HasLineOfSight(ctx, ctx.TargetCell, pos))
+                    !HasLineOfSight(ctx.Map, ctx.TargetCell, pos))
                     continue;
 
                 var target = ctx.FindWizardAt(pos);
@@ -45,6 +45,7 @@ public partial class Fireball : Magic
             GD.Print($"Fireball: урон {Damage} в область вокруг ({ctx.TargetCell.X}, {ctx.TargetCell.Y}) — целей нет.");
         }
 
-        return hitCount > 0;   // применено, только если кого-то задело
+        // Промах по допустимой клетке тоже расходует слово.
+        return true;
     }
 }

@@ -14,14 +14,16 @@ internal sealed class CastResolver(SessionLesson lesson, SpellRegistry registry)
 
     public IEnumerable<InventoryWordData> Inventory => _inventory.Values.Select(entry => entry.Data);
 
+    public static bool IsAvailable(SessionLesson lesson, SpellRegistry registry, string reference) =>
+        lesson.SpellIdBySentence.TryGetValue(reference, out var spellId) &&
+        registry.Get(spellId) != null && SentenceMarkup.TryValidate(reference, out _);
+
     public bool TryCollect(string word)
     {
         if (_inventory.ContainsKey(word) || !lesson.SentencesByWord.TryGetValue(word, out var references))
             return false;
 
-        var candidates = references.Where(reference =>
-            lesson.SpellIdBySentence.TryGetValue(reference, out var spellId) &&
-            registry.Get(spellId) != null && SentenceMarkup.TryValidate(reference, out _)).ToArray();
+        var candidates = references.Where(reference => IsAvailable(lesson, registry, reference)).ToArray();
         if (candidates.Length == 0) return false;
 
         Random.Shared.Shuffle(candidates.AsSpan());
@@ -38,15 +40,18 @@ internal sealed class CastResolver(SessionLesson lesson, SpellRegistry registry)
         return true;
     }
 
-    public CastResult Submit(string word, CastRequest request, CastContext context)
+    public CastResult Submit(CastRequest request, CastContext context)
     {
-        if (string.IsNullOrEmpty(request.ChallengeId) || !_inventory.TryGetValue(word, out var entry) ||
-            !entry.References.TryGetValue(request.ChallengeId, out var reference))
+        if (string.IsNullOrEmpty(request.ChallengeId))
             return CastResult.Rejected(null);
 
-        var result = Resolve(request, context, reference);
+        var entry = _inventory.Values.FirstOrDefault(item => item.References.ContainsKey(request.ChallengeId));
+        if (entry == null)
+            return CastResult.Rejected(null);
+
+        var result = Resolve(request, context, entry.References[request.ChallengeId]);
         if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
-            _inventory.Remove(word);
+            _inventory.Remove(entry.Data.Word);
         return result;
     }
 
@@ -56,7 +61,7 @@ internal sealed class CastResolver(SessionLesson lesson, SpellRegistry registry)
             registry.Get(spellId) is not { } spell)
             return CastResult.ConfigurationError();
 
-        if (!spell.GetTargets(context).ContainsKey(request.TargetCell))
+        if (!spell.CanTarget(context.Map, context.Caster.CurPosition, request.TargetCell, context.TargetWizard != null))
             return CastResult.Rejected(spellId);
 
         if (string.Equals(request.SubmittedSentence, reference, StringComparison.Ordinal))

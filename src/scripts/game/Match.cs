@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using WizardBattle.Lessons;
 using WizardBattle.Maps;
-using WizardBattle.Player;
 using WizardBattle.Session;
 
 namespace WizardBattle.Game;
@@ -12,15 +10,18 @@ namespace WizardBattle.Game;
 public enum InputMode
 {
     Default, // Ожидание выбора
-    WizardPlayerSelected, // Игрок выбрал себя, ждём клетку куда переместиться
+    SelectingDestination, // Игрок выбрал себя, ждём клетку куда переместиться
     SpellPreview, // Показываем доступные цели до нажатия «Заклинание»
     CastingSpell // Ждём цель заклинания
 }
 
 public partial class Match : Node2D
 {
-    // TODO: заменить тестовое количество экземпляров правилами спавна слов.
-    private const int PickupCopiesPerWord = 5;
+    // При запуске без гостей оставляем локальный режим для тестирования.
+    private int _localPlayerId = 1;
+    private GameSession _session;
+    private bool _isOffline;
+    private bool IsSpectator => _localWizard == null;
 
     [Export]
     public MapView World { get; set; }
@@ -41,105 +42,148 @@ public partial class Match : Node2D
 
     public MapData CurrentMap { get; private set; }
 
-    //------пока я спавню только одного мага, прямо в match--------
-    //TODO: надо будет сделать отдельный спавнер
     [Export] public SpellRegistry Registry { get; set; }
 
-    private WizardPlayer _wizardPlayer; // сам игрок (singleton)
-    private List<Wizard> _wizards = new(); // другие игроки
-    private WizardPlayer _selectedWizard;
+    [Export] public PackedScene WizardScene { get; set; }
+
+    private MatchNetwork _network;
+    private MatchController _controller;
+    private readonly Dictionary<int, Wizard> _wizardViews = new();
+    private WizardSnapshot _localWizard;
+    private MovementRange _movement;
+    private MatchSnapshot _snapshot;
+    private bool _actionPending;
     private SubViewportContainer _worldViewportContainer;
-    private SubViewport _worldViewport;
-    private Camera2D _arenaCamera;
-    private Vector2 _lastArenaViewportSize = Vector2.Zero;
+    private ArenaCamera _arenaCamera;
     private MatchLeftPanel _leftPanel;
     private ModalLayer _castModal;
-    private CastResolver _castResolver;
     private string _pendingWord;
     private SpellOption _pendingOption;
-    private Dictionary<Vector2I, int> _spellTargets;
+    private HashSet<Vector2I> _spellTargets;
     private Vector2I? _pendingTargetCell;
     private int _castDurationSeconds;
+    private InventoryWordData[] _displayedWords = [];
     private readonly Dictionary<Vector2I, WordPickup> _pickups = new();
 
-    //-------------------------------------------------------------
     public override void _Ready()
+    {
+        _session = GetNode<GameSession>("/root/GameSession");
+        _network = GetNode<MatchNetwork>("/root/MatchNetwork");
+        _worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
+        _arenaCamera = GetNode<ArenaCamera>("%ArenaCamera");
+        _leftPanel = GetNode<MatchLeftPanel>("%LeftPanel");
+        _castModal = GetNode<ModalLayer>("HUD/ModalLayer");
+
+        World.CellClicked += OnWorldCellClicked;
+        World.CellHovered += OnWorldCellHovered;
+        _worldViewportContainer.MouseExited += () => OnWorldCellHovered(default, false);
+        _leftPanel.MovementRequested += OnMovementRequested;
+        _leftPanel.OptionSelected += OnOptionSelected;
+        _leftPanel.SelectionCleared += () =>
+        {
+            if (!_castModal.Visible && _inputMode is InputMode.SpellPreview or InputMode.CastingSpell)
+                ChangeInputMode(InputMode.Default);
+        };
+        _leftPanel.SpellRequested += OnSpellRequested;
+        _castModal.Submitted += OnAnswerSubmitted;
+
+        GetNode<Button>("%LeaveMatch").Pressed += _network.LeaveMatch;
+        if (!_network.IsLoading)
+        {
+            StartArena();
+            return;
+        }
+
+        GetNode<Control>("%ScreenLayout").Hide();
+        GetNode<Control>("%MatchLoading").Show();
+        _network.AllScenesReady += StartArena;
+        _network.SnapshotReceived += ApplySnapshot;
+        _network.MoveRequested += OnMoveRequested;
+        _network.MoveResolved += OnMoveResolved;
+        _network.CastRequested += OnCastRequested;
+        _network.CastResolved += OnCastResolved;
+        _network.InventoryReceived += RenderInventory;
+        _network.SceneReady();
+    }
+
+    public override void _ExitTree()
+    {
+        _network.AllScenesReady -= StartArena;
+        _network.SnapshotReceived -= ApplySnapshot;
+        _network.MoveRequested -= OnMoveRequested;
+        _network.MoveResolved -= OnMoveResolved;
+        _network.CastRequested -= OnCastRequested;
+        _network.CastResolved -= OnCastResolved;
+        _network.InventoryReceived -= RenderInventory;
+    }
+
+    private void StartArena()
     {
         try
         {
-            _worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
-            _worldViewport = GetNode<SubViewport>("%WorldViewport");
-            _arenaCamera = GetNode<Camera2D>("%ArenaCamera");
-            World.CellClicked += OnWorldCellClicked;
-            World.CellHovered += OnWorldCellHovered;
-            _worldViewportContainer.MouseExited += () => OnWorldCellHovered(default, false);
-
-            if (ArenaPaths is null || ArenaPaths.Length == 0)
-                throw new InvalidOperationException("Список ArenaPaths пуст.");
-
-            if (ArenaIndex < -1 || ArenaIndex >= ArenaPaths.Length)
-                throw new InvalidOperationException("ArenaIndex должен быть -1 или индексом из ArenaPaths.");
-
-            int index = ArenaIndex == -1 ? GD.RandRange(0, ArenaPaths.Length - 1) : ArenaIndex;
-            CurrentMap = new MapLoader().Load(ArenaPaths[index]);
-            World.Render(CurrentMap);
-
-            GD.Print($"Арена: {CurrentMap.Id} ({CurrentMap.Width} x {CurrentMap.Height}), индекс {index}.");
-
-            LoadWizards();
-
-            _leftPanel = GetNode<MatchLeftPanel>("%LeftPanel");
-            _leftPanel.MovementRequested += OnMovementRequested;
-            _leftPanel.OptionSelected += OnOptionSelected;
-            _leftPanel.SelectionCleared += () =>
+            if (!_session.IsHost)
             {
-                if (!_castModal.Visible && _inputMode is InputMode.SpellPreview or InputMode.CastingSpell)
-                    ChangeInputMode(InputMode.Default);
-            };
-            _leftPanel.SpellRequested += OnSpellRequested;
-            UpdateHealth();
-
-            _castModal = GetNode<ModalLayer>("HUD/ModalLayer");
-            _castModal.Submitted += OnAnswerSubmitted;
-
-            var session = GetNode<GameSession>("/root/GameSession");
-            _castDurationSeconds = session.MatchSettings?.TimeToWrite ?? session.Settings.TimeToWrite;
-            Registry?.Build();
-            if (session.IsHost && session.Lesson is { } lesson && Registry != null && _wizardPlayer != null)
-            {
-                _castResolver = new CastResolver(lesson, Registry);
-                SpawnPickups(lesson);
+                _localPlayerId = Multiplayer.GetUniqueId();
+                Registry.Build();
+                GetNode<Label>("%LoadingStatus").Text = "Ожидаем карту от хоста…";
+                return;
             }
+
+            _isOffline = _session.Players.Count == 0;
+            var players = _isOffline
+                ? new Dictionary<int, string> { [_localPlayerId] = "Игрок" }
+                : _session.Players;
+            _controller = new MatchController(MatchController.LoadArena(ArenaPaths, ArenaIndex),
+                players, _session.MatchSettings ?? _session.Settings, Registry, _session.Lesson);
+            PublishState();
         }
         catch (Exception exception)
         {
-            GD.PushError($"Не удалось запустить арену: {exception}");
+            ShowLoadError(exception);
         }
     }
 
-    public override void _Process(double delta)
+    private void PublishState()
     {
-        if (_worldViewport == null || _arenaCamera == null || CurrentMap == null)
-            return;
-
-        Vector2 viewportSize = _worldViewport.Size;
-        if (viewportSize == _lastArenaViewportSize || viewportSize == Vector2.Zero)
-            return;
-
-        _lastArenaViewportSize = viewportSize;
-        FitArenaCamera(viewportSize);
+        var snapshot = _controller.CreateSnapshot();
+        ApplySnapshot(snapshot);
+        if (!_isOffline) _network.SendSnapshot(snapshot);
     }
 
-    private void FitArenaCamera(Vector2 viewportSize)
+    private void ApplySnapshot(MatchSnapshot snapshot)
     {
-        Vector2I tileSize = World.Ground.TileSet.TileSize;
-        Vector2 mapSize = new(CurrentMap.Width * tileSize.X, CurrentMap.Height * tileSize.Y);
-        Vector2 mapCenter = new(mapSize.X / 2f, mapSize.Y / 2f);
+        try
+        {
+            if (CurrentMap == null)
+            {
+                // Путь к файлу выбираем только из локального списка арен.
+                var loader = new MapLoader();
+                CurrentMap = _controller?.Map ?? ArenaPaths.Select(loader.Load)
+                    .FirstOrDefault(map => map.Id == snapshot.ArenaId)
+                    ?? throw new InvalidOperationException($"Нет арены {snapshot.ArenaId}.");
 
-        _arenaCamera.Position = World.ToLocal(World.Ground.ToGlobal(mapCenter));
+                _session.ApplyMatchSettings(snapshot.Settings);
+                _castDurationSeconds = snapshot.Settings.TimeToWrite;
+                World.Render(CurrentMap);
+            }
 
-        float fitZoom = Mathf.Min(viewportSize.X / mapSize.X, viewportSize.Y / mapSize.Y) * 0.9f;
-        _arenaCamera.Zoom = Vector2.One * fitZoom;
+            RenderState(snapshot);
+            GetNode<Control>("%MatchLoading").Hide();
+            GetNode<Control>("%ScreenLayout").Show();
+        }
+        catch (Exception exception)
+        {
+            ShowLoadError(exception);
+        }
+    }
+
+    private void ShowLoadError(Exception exception)
+    {
+        GetNode<Control>("%ScreenLayout").Hide();
+        GetNode<Control>("%MatchLoading").Show();
+        GetNode<Label>("%LoadingStatus").Text = "Не удалось загрузить арену.";
+        GD.PushError($"Не удалось запустить арену: {exception}");
+        _network.FailMatch();
     }
 
     private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
@@ -148,11 +192,11 @@ public partial class Match : Node2D
 
         if (_inputMode == InputMode.CastingSpell)
         {
-            World.HoverSpellTarget(isWithinMap && _spellTargets.ContainsKey(hoveredCell) ? hoveredCell : null);
+            World.HoverSpellTarget(isWithinMap && _spellTargets.Contains(hoveredCell) ? hoveredCell : null);
             return;
         }
 
-        if (_inputMode != InputMode.WizardPlayerSelected)
+        if (_inputMode != InputMode.SelectingDestination)
             return;
 
         if (isWithinMap)
@@ -163,7 +207,7 @@ public partial class Match : Node2D
 
     private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
     {
-        if (CurrentMap == null || _castModal?.Visible == true)
+        if (_actionPending || IsSpectator || CurrentMap == null || _castModal?.Visible == true)
             return;
 
         GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
@@ -178,21 +222,17 @@ public partial class Match : Node2D
 
     public override void _Input(InputEvent @event)
     {
-        if (_castModal?.Visible == true || @event is not InputEventMouseButton mouseButton || !mouseButton.Pressed ||
-            mouseButton.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown) ||
-            _worldViewportContainer == null ||
+        if (_castModal?.Visible == true || _worldViewportContainer == null ||
             !_worldViewportContainer.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
-        {
-            return;
-        }
-
-        var playerCamera = _wizardPlayer?.GetNodeOrNull<Camera2D>("%PlayerCamera");
-        if (playerCamera == null)
             return;
 
-        float zoomFactor = mouseButton.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f;
-        float zoom = Mathf.Clamp(playerCamera.Zoom.X * zoomFactor, 0.5f, 4f);
-        playerCamera.Zoom = new Vector2(zoom, zoom);
+        if (@event is InputEventMouseButton { Pressed: true } button &&
+            button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            _arenaCamera.ZoomBy(button.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f);
+
+        if (IsSpectator && @event is InputEventMouseMotion motion &&
+            motion.ButtonMask.HasFlag(MouseButtonMask.Middle))
+            _arenaCamera.Pan(motion.Relative);
     }
 
     private void HandleLeftMouseClick(Vector2I clickedCell)
@@ -200,37 +240,18 @@ public partial class Match : Node2D
         switch (_inputMode)
         {
             case InputMode.Default:
-                //Wizard clickedWizard = _wizards.Find(w => w.curPosition == clickedCell);
-                if (_wizardPlayer == null || clickedCell != _wizardPlayer.CurPosition) break;
-                BeginWizardSelection(_wizardPlayer);
+                if (clickedCell == _localWizard.CurPosition)
+                    OnMovementRequested();
                 break;
 
-            case InputMode.WizardPlayerSelected:
-                if (_selectedWizard == null || clickedCell == _selectedWizard.CurPosition ||
-                    !_wizardPlayer.IsCellReachable(clickedCell) ||
-                    _wizards.Exists(w => w.CurPosition == clickedCell))
-                {
-                    GD.Print("Выделение снято");
-                    ChangeInputMode(InputMode.Default);
-                    break;
-                }
-
-                // Используем тот же расчёт достижимости, который был сделан при выборе мага.
-                // GetPathTo восстанавливает путь из этого кэша, не запуская новый поиск.
-                List<Vector2I> path = _wizardPlayer.GetPathTo(clickedCell);
-                _selectedWizard.PlaceOnCell(clickedCell, World.Ground);
-                TryCollectPickupAt(clickedCell);
-                GD.Print($"Построен путь длиной в {path.Count} шагов. Конечная цель: {clickedCell}");
-                foreach (var pos in path)
-                {
-                    GD.Print($"({pos})->");
-                }
-
+            case InputMode.SelectingDestination:
+                bool reachable = _movement.Cells.ContainsKey(clickedCell);
                 ChangeInputMode(InputMode.Default);
+                if (reachable) RequestMove(clickedCell);
                 break;
 
             case InputMode.CastingSpell:
-                if (!_spellTargets.ContainsKey(clickedCell))
+                if (!_spellTargets.Contains(clickedCell))
                 {
                     _leftPanel.SetCastStatus("Выберите подсвеченную клетку.");
                     break;
@@ -243,75 +264,104 @@ public partial class Match : Node2D
         }
     }
 
+    private void RequestMove(Vector2I target)
+    {
+        if (_isOffline)
+        {
+            OnMoveRequested(_localPlayerId, target);
+            return;
+        }
+
+        if (_network.RequestMove(target) != Error.Ok)
+        {
+            _leftPanel.SetCastStatus("Не удалось отправить запрос на перемещение.");
+            return;
+        }
+
+        _actionPending = true;
+        _leftPanel.SetActionsEnabled(false);
+    }
+
+    private void OnMoveRequested(int playerId, Vector2I target)
+    {
+        if (!_session.IsHost || _controller == null) return;
+
+        bool accepted = _controller.TryMove(playerId, target, out bool collected);
+        if (accepted) PublishState();
+        if (_isOffline) return;
+
+        if (collected)
+            _network.SendInventory(playerId, _controller.InventoryFor(playerId));
+        _network.SendMoveResult(playerId, accepted);
+    }
+
+    private void OnMoveResolved(bool accepted)
+    {
+        _actionPending = false;
+        if (IsSpectator) return;
+        _leftPanel.SetActionsEnabled(_localWizard.Health > 0);
+        if (!accepted)
+            _leftPanel.SetCastStatus("Перемещение невозможно. Выберите другую клетку.");
+    }
+
     private void OnMovementRequested()
     {
-        if (_wizardPlayer == null || _castModal.Visible) return;
+        if (_actionPending || IsSpectator || _castModal.Visible || _localWizard.Health == 0) return;
         _leftPanel.SetCastStatus(string.Empty);
-        BeginWizardSelection(_wizardPlayer);
+        ChangeInputMode(InputMode.SelectingDestination);
+        PreviewMovement();
+    }
+
+    private void PreviewMovement()
+    {
+        var occupied = _snapshot.Wizards.Select(wizard => wizard.CurPosition).ToHashSet();
+        _movement = new MovementRange(CurrentMap, _localWizard.CurPosition, _snapshot.Settings.PlayerSpeed, occupied.Contains);
+        World.ShowHighlight(_movement.Cells);
     }
 
     private void OnOptionSelected(string word, SpellOption option)
     {
-        if (_wizardPlayer == null || _castModal.Visible) return;
+        if (_actionPending || IsSpectator || _castModal.Visible || _localWizard.Health == 0) return;
 
         ChangeInputMode(InputMode.SpellPreview);
         _pendingWord = word;
         _pendingOption = option;
-        var spell = Registry.Get(option.SpellId);
-        _spellTargets = spell.GetTargets(BuildCastContext(_wizardPlayer.CurPosition));
-        World.ShowSpellTargets(_spellTargets.Keys);
-        _leftPanel.SetSpellEnabled(_spellTargets.Count > 0);
-        _leftPanel.SetCastStatus(_spellTargets.Count == 0 ? "Нет доступных целей." : string.Empty);
+        PreviewSpell();
+    }
+
+    private void PreviewSpell()
+    {
+        var occupied = _snapshot.Wizards.Select(wizard => wizard.CurPosition).ToHashSet();
+        var spell = Registry.Get(_pendingOption.SpellId);
+        _spellTargets = spell.GetTargets(CurrentMap, _localWizard.CurPosition, occupied);
+        World.ShowSpellTargets(_spellTargets);
+        bool selecting = _inputMode == InputMode.CastingSpell;
+        _leftPanel.SetSpellEnabled(!selecting && _spellTargets.Count > 0);
+        _leftPanel.SetCastStatus(_spellTargets.Count == 0 ? "Нет доступных целей." :
+            selecting ? "Выберите клетку для заклинания." : string.Empty);
     }
 
     private void OnSpellRequested()
     {
-        if (_inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
+        if (_actionPending || IsSpectator || _localWizard.Health == 0 || _inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
 
         ChangeInputMode(InputMode.CastingSpell);
         _leftPanel.SetSpellEnabled(false);
         _leftPanel.SetCastStatus("Выберите клетку для заклинания.");
     }
 
-    private Wizard FindWizardAt(Vector2I cell) =>
-        _wizardPlayer.CurPosition == cell ? _wizardPlayer : _wizards.Find(wizard => wizard.CurPosition == cell);
-
-    private CastContext BuildCastContext(Vector2I targetCell) => new()
-    {
-        Caster = _wizardPlayer,
-        TargetCell = targetCell,
-        TargetWizard = FindWizardAt(targetCell),
-        Map = CurrentMap,
-        Ground = World.Ground,
-        FindWizardAt = FindWizardAt
-    };
-
-    private void BeginWizardSelection(WizardPlayer wizard)
-    {
-        _selectedWizard = wizard;
-        ChangeInputMode(InputMode.WizardPlayerSelected);
-
-        var reachableCells = wizard.CalculateReachableCells(CurrentMap, _wizards);
-        World.ShowHighlight(reachableCells);
-        GD.Print($"Выбран игрок {_selectedWizard.CurPosition}");
-    }
-
     private void UpdatePathPreview(Vector2I targetCell)
     {
-        if (_wizardPlayer == null || !_wizardPlayer.IsCellReachable(targetCell) ||
-            _wizards.Exists(w => w.CurPosition == targetCell))
-        {
-            World.ClearPathPreview();
-            return;
-        }
-
-        World.ShowPathPreview(_wizardPlayer.GetPathTo(targetCell), _wizardPlayer.CurPosition);
+        World.ShowPathPreview(_movement.GetPathTo(targetCell), _localWizard.CurPosition);
     }
 
     private void ChangeInputMode(InputMode nextMode)
     {
-        if (_inputMode == InputMode.WizardPlayerSelected)
-            World?.ClearSelectionHighlights();
+        if (_inputMode == InputMode.SelectingDestination)
+        {
+            World.ClearSelectionHighlights();
+            _movement = null;
+        }
 
         if (_inputMode is InputMode.SpellPreview or InputMode.CastingSpell &&
             nextMode is not (InputMode.SpellPreview or InputMode.CastingSpell))
@@ -327,8 +377,6 @@ public partial class Match : Node2D
         }
 
         _inputMode = nextMode;
-        if (nextMode == InputMode.Default)
-            _selectedWizard = null;
     }
 
     private void HandleRightMouseClick(Vector2I clickedCell)
@@ -338,80 +386,93 @@ public partial class Match : Node2D
         GD.Print($"Клетка {cellData.GetType().Name}");
     }
 
-    //----------------------------Временно--------------------------------------------
-    // Сейчас мы собираем всех ЗАРАНЕЕ вручную созданных магов из узла World/Wizards
-    // TODO: Сделать спавнер, который будет создавать одного WizardPlayer и много Wizard
-    private void LoadWizards()
+    private void RenderState(MatchSnapshot snapshot)
     {
-        if (WizardPlayer.Instance == null)
+        bool wasSpectator = IsSpectator;
+        bool firstSnapshot = _snapshot == null;
+        _snapshot = snapshot;
+        _localWizard = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
+
+        foreach (var id in _wizardViews.Keys.Except(snapshot.Wizards.Select(w => w.PlayerId)).ToArray())
         {
-            GD.PrintErr("На сцене не найден WizardPlayer!");
-            return;
+            _wizardViews[id].QueueFree();
+            _wizardViews.Remove(id);
         }
 
-        _wizardPlayer = WizardPlayer.Instance;
-        _wizardPlayer.PlaceOnCell(new Vector2I(1, 1), World.Ground);
-
-        var wizardsParent = World?.GetNodeOrNull<Node>("Wizards");
-        if (wizardsParent != null)
+        var wizards = World.GetNode<Node2D>("Wizards");
+        foreach (var wizard in snapshot.Wizards)
         {
-            _wizards.Clear();
-            for (int i = 0; i < wizardsParent.GetChildCount(); i++)
+            if (!_wizardViews.TryGetValue(wizard.PlayerId, out var view))
             {
-                if (wizardsParent.GetChild(i) is Wizard wizard && wizard != _wizardPlayer)
-                    _wizards.Add(wizard);
+                view = WizardScene.Instantiate<Wizard>();
+                view.Name = $"Wizard_{wizard.PlayerId}";
+                wizards.AddChild(view);
+                _wizardViews.Add(wizard.PlayerId, view);
+            }
+            view.Render(wizard, World.Ground, !_isOffline);
+        }
+
+        if (IsSpectator)
+        {
+            if (firstSnapshot || !wasSpectator)
+            {
+                ChangeInputMode(InputMode.Default);
+                _actionPending = false;
+                _displayedWords = [];
+                _arenaCamera.ShowOverview(World.Ground, new Vector2I(CurrentMap.Width, CurrentMap.Height));
+            }
+            _leftPanel.ShowPlayers(snapshot.Wizards);
+        }
+        else
+        {
+            if (!firstSnapshot && wasSpectator)
+                _leftPanel.ShowPlayerControls();
+            _arenaCamera.FocusPlayer(_wizardViews[_localPlayerId].GlobalPosition);
+            RenderPlayerHud();
+            if (!_castModal.Visible)
+            {
+                if (_localWizard.Health == 0)
+                    ChangeInputMode(InputMode.Default);
+                else if (_inputMode == InputMode.SelectingDestination)
+                    PreviewMovement();
+                else if (_inputMode is InputMode.SpellPreview or InputMode.CastingSpell)
+                    PreviewSpell();
             }
         }
-    }
 
-    private void SpawnPickups(SessionLesson lesson)
-    {
+        var words = snapshot.Pickups.ToDictionary(item => item.Cell, item => item.Word);
+        foreach (var cell in _pickups.Keys.Except(words.Keys).ToArray())
+        {
+            _pickups[cell].QueueFree();
+            _pickups.Remove(cell);
+        }
+
         var parent = World.GetNode<Node2D>("Pickups");
-        var freeCells = new List<Vector2I>();
-        for (int y = 0; y < CurrentMap.Height; y++)
+        foreach (var (cell, word) in words)
         {
-            for (int x = 0; x < CurrentMap.Width; x++)
-            {
-                var cell = new Vector2I(x, y);
-                if (CurrentMap.Cells[x, y].IsWalkable && FindWizardAt(cell) == null)
-                    freeCells.Add(cell);
-            }
-        }
-
-        var cells = freeCells.ToArray();
-        Random.Shared.Shuffle(cells.AsSpan());
-        var words = lesson.SentencesByWord
-            .Where(entry => entry.Value.Any(lesson.SpellIdBySentence.ContainsKey))
-            .Select(entry => entry.Key)
-            .ToArray();
-
-        int index = 0;
-        for (int copy = 0; copy < PickupCopiesPerWord; copy++)
-        {
-            foreach (var word in words)
-            {
-                if (index == cells.Length)
-                {
-                    GD.PushWarning("На карте не хватило свободных клеток для всех экземпляров слов.");
-                    return;
-                }
-
-                var cell = cells[index++];
-                var pickup = new WordPickup();
-                parent.AddChild(pickup);
-                pickup.Setup(word, cell, World.Ground);
-                _pickups.Add(cell, pickup);
-            }
+            if (_pickups.ContainsKey(cell)) continue;
+            var pickup = new WordPickup();
+            parent.AddChild(pickup);
+            pickup.Setup(word, cell, World.Ground);
+            _pickups.Add(cell, pickup);
         }
     }
 
-    private void TryCollectPickupAt(Vector2I cell)
+    private void RenderPlayerHud()
     {
-        if (!_pickups.TryGetValue(cell, out var pickup) || !_castResolver.TryCollect(pickup.Word)) return;
+        _leftPanel.SetHealth(_localWizard.Health, _localWizard.MaxHealth);
+        _leftPanel.SetActionsEnabled(!_actionPending && _localWizard.Health > 0);
+        if (_isOffline)
+            RenderInventory(_controller.InventoryFor(_localPlayerId).ToArray());
+    }
 
-        _pickups.Remove(cell);
-        pickup.QueueFree();
-        _leftPanel.SetWords(_castResolver.Inventory, Registry);
+    private void RenderInventory(InventoryWordData[] inventory)
+    {
+        if (!IsSpectator && !_displayedWords.SequenceEqual(inventory))
+        {
+            _leftPanel.SetWords(inventory, Registry);
+            _displayedWords = inventory;
+        }
     }
 
     private void OnAnswerSubmitted(string challengeId, string sentence)
@@ -420,26 +481,54 @@ public partial class Match : Node2D
             _pendingOption?.ChallengeId != challengeId)
             return;
 
-        var result = _castResolver.Submit(_pendingWord, new CastRequest(challengeId, sentence, target), BuildCastContext(target));
-        if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
-            _leftPanel.SetWords(_castResolver.Inventory, Registry);
-        if (result.Outcome == CastOutcome.Applied)
-            TryCollectPickupAt(_wizardPlayer.CurPosition);
-
         ChangeInputMode(InputMode.Default);
-        UpdateHealth();
-        _leftPanel.SetCastStatus(result.Outcome switch
+        var request = new CastRequest(challengeId, sentence, target);
+        if (_isOffline)
+        {
+            OnCastRequested(_localPlayerId, request);
+            return;
+        }
+
+        if (_network.RequestCast(request) != Error.Ok)
+        {
+            _leftPanel.SetCastStatus("Не удалось отправить ответ хосту.");
+            return;
+        }
+
+        _actionPending = true;
+        _leftPanel.SetActionsEnabled(false);
+        _leftPanel.SetCastStatus("Проверяем ответ…");
+    }
+
+    private void OnCastRequested(int playerId, CastRequest request)
+    {
+        if (!_session.IsHost || _controller == null) return;
+
+        var result = _controller.SubmitCast(playerId, request);
+        if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
+        {
+            PublishState();
+            if (!_isOffline)
+                _network.SendInventory(playerId, _controller.InventoryFor(playerId));
+        }
+
+        if (!_isOffline)
+            _network.SendCastResult(playerId, result.Outcome);
+        else
+            OnCastResolved(result.Outcome);
+    }
+
+    private void OnCastResolved(CastOutcome outcome)
+    {
+        _actionPending = false;
+        if (IsSpectator) return;
+        _leftPanel.SetActionsEnabled(_localWizard.Health > 0);
+        _leftPanel.SetCastStatus(outcome switch
         {
             CastOutcome.Applied => "Заклинание применено.",
             CastOutcome.Miscast => "Ответ неверный. Сработало наказание.",
             CastOutcome.Rejected => "Заклинание нельзя применить к этой цели.",
             _ => "Не удалось применить заклинание. Проверьте настройки урока."
         });
-    }
-
-    private void UpdateHealth()
-    {
-        if (_wizardPlayer != null)
-            _leftPanel.SetHealth(_wizardPlayer.Health, _wizardPlayer.MaxHealth);
     }
 }

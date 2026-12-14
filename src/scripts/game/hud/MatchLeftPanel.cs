@@ -31,6 +31,13 @@ public partial class MatchLeftPanel : PanelContainer
         _spellButton.Pressed += () => SpellRequested?.Invoke();
     }
 
+    public void SetActionsEnabled(bool enabled)
+    {
+        GetNode<Button>("%MovementButton").Disabled = !enabled;
+        foreach (var button in _spells.GetButtons())
+            button.Disabled = !enabled;
+    }
+
     public void SetSpellEnabled(bool enabled) => _spellButton.Disabled = !enabled;
 
     public void ClearSelection()
@@ -49,7 +56,7 @@ public partial class MatchLeftPanel : PanelContainer
 
     public void SetCastStatus(string message) => _castStatus.Text = message;
 
-    public void SetWords(IEnumerable<InventoryWordData> words, SpellRegistry registry)
+    private void ClearList()
     {
         ClearSelection();
         foreach (var child in _inventoryList.GetChildren())
@@ -57,7 +64,34 @@ public partial class MatchLeftPanel : PanelContainer
             _inventoryList.RemoveChild(child);
             child.QueueFree();
         }
+    }
 
+    public void ShowPlayerControls()
+    {
+        ClearList();
+        GetNode<Control>("%HealthCenter").Show();
+        GetNode<Control>("%ActionButtons").Show();
+        SetCastStatus(string.Empty);
+    }
+
+    public void ShowPlayers(IEnumerable<WizardSnapshot> players)
+    {
+        GetNode<Control>("%HealthCenter").Hide();
+        GetNode<Control>("%ActionButtons").Hide();
+        ClearList();
+        _inventoryList.AddChild(new Label { Text = "Игроки", HorizontalAlignment = HorizontalAlignment.Center });
+        foreach (var wizard in players)
+            _inventoryList.AddChild(new Label
+            {
+                Text = $"{wizard.Name} — {wizard.Health}/{wizard.MaxHealth} HP",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart
+            });
+        SetCastStatus("Перетаскивайте карту средней кнопкой мыши.");
+    }
+
+    public void SetWords(IEnumerable<InventoryWordData> words, SpellRegistry registry)
+    {
+        ClearList();
         var group = new ButtonGroup { AllowUnpress = true };
         foreach (var word in words)
         {

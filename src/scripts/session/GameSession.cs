@@ -97,6 +97,11 @@ public partial class GameSession : Node
         MatchSettings = Settings;
     }
 
+    public void ApplyMatchSettings(LobbySettings settings)
+    {
+        if (!IsHost) MatchSettings = settings;
+    }
+
     public void EndSession()
     {
         Draft = null;

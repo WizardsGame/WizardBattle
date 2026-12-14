@@ -8,7 +8,7 @@ public partial class Teleport : Magic
 {
     // Значения зададаются в файле ресурса.
 
-    protected override bool AllowsOccupant(Wizard occupant) => occupant == null;
+    protected override bool AllowsOccupancy(bool occupied) => !occupied;
 
     public override bool Cast(CastContext ctx)
     {
@@ -33,7 +33,7 @@ public partial class Teleport : Magic
             return false;
         }
 
-        ctx.Caster.PlaceOnCell(target, ctx.Ground);
+        ctx.Caster.CurPosition = target;
         GD.Print($"Teleport: {ctx.Caster.Name} → ({target.X}, {target.Y}).");
         return true;
     }
