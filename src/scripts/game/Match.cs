@@ -22,7 +22,7 @@ public partial class Match : Node2D
     private GameSession _session;
     private bool _isOffline;
     private bool IsSpectator => _localWizard == null;
-    private bool IsMyTurn => _localWizard is { Health: > 0 } && _snapshot.Turn.ActivePlayerId == _localPlayerId;
+    private bool IsMyTurn => !IsSpectator && _snapshot.Turn.ActivePlayerId == _localPlayerId;
     private bool CanAct => IsMyTurn && !_actionPending && _snapshot.Turn.WriteSecondsLeft == null;
     private bool CanMove => CanAct && !_snapshot.Turn.HasMoved;
     private bool CanCast => CanAct && !_snapshot.Turn.HasCast;
@@ -173,6 +173,8 @@ public partial class Match : Node2D
 
     private void OnPlayersChanged()
     {
+        if (!_network.AreScenesReady) return;
+        _controller.ProcessEliminations();
         // Игрок мог отключиться прямо во время рассылки снимка.
         Callable.From(RefreshPlayers).CallDeferred();
     }
@@ -180,7 +182,6 @@ public partial class Match : Node2D
     private void RefreshPlayers()
     {
         if (!IsInsideTree() || !_network.AreScenesReady) return;
-        _controller.Turns.SkipUnavailablePlayer();
         // Уход игрока меняет список даже во время чужого хода.
         PublishState();
     }
@@ -435,7 +436,7 @@ public partial class Match : Node2D
 
     private void PreviewMovement()
     {
-        var occupied = _snapshot.Wizards.Select(wizard => wizard.CurPosition).ToHashSet();
+        var occupied = _snapshot.LivingWizards.Select(wizard => wizard.CurPosition).ToHashSet();
         _movement = new MovementRange(CurrentMap, _localWizard.CurPosition, _snapshot.Settings.PlayerSpeed, occupied.Contains);
         World.ShowHighlight(_movement.Cells);
     }
@@ -452,7 +453,7 @@ public partial class Match : Node2D
 
     private void PreviewSpell()
     {
-        var occupied = _snapshot.Wizards.Select(wizard => wizard.CurPosition).ToHashSet();
+        var occupied = _snapshot.LivingWizards.Select(wizard => wizard.CurPosition).ToHashSet();
         var spell = Registry.Get(_pendingOption.SpellId);
         _spellTargets = spell.GetTargets(CurrentMap, _localWizard.CurPosition, occupied);
         World.ShowSpellTargets(_spellTargets);
@@ -515,17 +516,18 @@ public partial class Match : Node2D
         bool wasWriting = _snapshot?.Turn.WriteSecondsLeft != null;
         _snapshot = snapshot;
         _sinceSnapshot.Restart();
-        _localWizard = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
+        var local = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
+        _localWizard = local is { IsAlive: true } ? local : null;
         _leftPanel.SetTurn(snapshot, _localPlayerId);
 
-        foreach (var id in _wizardViews.Keys.Except(snapshot.Wizards.Select(w => w.PlayerId)).ToArray())
+        foreach (var id in _wizardViews.Keys.Except(snapshot.LivingWizards.Select(w => w.PlayerId)).ToArray())
         {
             _wizardViews[id].QueueFree();
             _wizardViews.Remove(id);
         }
 
         var wizards = World.GetNode<Node2D>("Wizards");
-        foreach (var wizard in snapshot.Wizards)
+        foreach (var wizard in snapshot.LivingWizards)
         {
             if (!_wizardViews.TryGetValue(wizard.PlayerId, out var view))
             {
@@ -546,7 +548,7 @@ public partial class Match : Node2D
                 _displayedWords = [];
                 _arenaCamera.ShowOverview(World.Ground, new Vector2I(CurrentMap.Width, CurrentMap.Height));
             }
-            _leftPanel.ShowPlayers(snapshot.Wizards);
+            _leftPanel.ShowPlayers(snapshot.Wizards, local != null);
         }
         else
         {

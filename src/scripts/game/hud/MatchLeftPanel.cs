@@ -111,7 +111,7 @@ public partial class MatchLeftPanel : PanelContainer
         SetCastStatus(string.Empty);
     }
 
-    public void ShowPlayers(IEnumerable<WizardSnapshot> players)
+    public void ShowPlayers(IEnumerable<WizardSnapshot> players, bool eliminated)
     {
         GetNode<Control>("%HealthCenter").Hide();
         GetNode<Control>("%ActionButtons").Hide();
@@ -120,12 +120,15 @@ public partial class MatchLeftPanel : PanelContainer
         foreach (var wizard in players)
             _inventoryList.AddChild(new Label
             {
-                Text = wizard.IsConnected
-                    ? $"{wizard.Name} — {wizard.Health}/{wizard.MaxHealth} HP"
-                    : $"{wizard.Name} — отключился",
+                Text = wizard switch
+                {
+                    { IsConnected: false } => $"{wizard.Name} — отключился",
+                    { IsAlive: false } => $"{wizard.Name} — выбыл",
+                    _ => $"{wizard.Name} — {wizard.Health}/{wizard.MaxHealth} HP"
+                },
                 AutowrapMode = TextServer.AutowrapMode.WordSmart
             });
-        SetCastStatus("Перетаскивайте карту средней кнопкой мыши.");
+        SetCastStatus((eliminated ? "Вы выбыли. " : "") + "Перетаскивайте карту средней кнопкой мыши.");
     }
 
     public void SetWords(IEnumerable<InventoryWordData> words, SpellRegistry registry)

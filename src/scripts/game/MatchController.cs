@@ -21,6 +21,7 @@ internal sealed class MatchController
     private readonly Dictionary<int, WizardState> _wizards = new();
     private readonly Dictionary<int, CastResolver> _resolvers = new();
     private readonly Dictionary<Vector2I, string> _pickups = new();
+    private int _eliminationOrder;
 
     public MapData Map { get; }
     public TurnManager Turns { get; }
@@ -36,7 +37,7 @@ internal sealed class MatchController
         {
             var wizard = pair.Value;
             return new WizardSnapshot(pair.Key, wizard.Name, wizard.CurPosition.X, wizard.CurPosition.Y,
-                wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key));
+                wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key), wizard.EliminationOrder);
         }).ToArray(),
         _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray());
 
@@ -80,7 +81,7 @@ internal sealed class MatchController
         }
 
         Turns = new TurnManager(_wizards.Keys, settings.MaxRound, settings.TimePerTurn, settings.TimeToWrite,
-            id => _connectedPlayers.ContainsKey(id) && _wizards[id].Health > 0);
+            id => _connectedPlayers.ContainsKey(id) && _wizards[id].IsAlive);
 
         if (lesson != null && registry != null)
             SpawnPickups(lesson, cells.Except(starts).ToArray());
@@ -142,8 +143,25 @@ internal sealed class MatchController
     public IEnumerable<InventoryWordData> InventoryFor(int playerId) =>
         _resolvers.TryGetValue(playerId, out var resolver) ? resolver.Inventory : [];
 
+    public void ProcessEliminations()
+    {
+        // Все погибшие от одного действия выбывают одновременно, независимо от порядка обхода клеток.
+        int? order = null;
+        foreach (var (id, wizard) in _wizards)
+        {
+            if (wizard.EliminationOrder != null || (wizard.IsAlive && _connectedPlayers.ContainsKey(id)))
+                continue;
+
+            order ??= ++_eliminationOrder;
+            wizard.Eliminate(order.Value);
+            _resolvers.Remove(id);
+        }
+
+        Turns.SkipUnavailablePlayer();
+    }
+
     private WizardState FindWizardAt(Vector2I cell) =>
-        _wizards.Values.FirstOrDefault(wizard => wizard.CurPosition == cell);
+        _wizards.Values.FirstOrDefault(wizard => wizard.IsAlive && wizard.CurPosition == cell);
 
     private MovementRange GetMovementRange(WizardState wizard) =>
         new(Map, wizard.CurPosition, wizard.Speed, cell => FindWizardAt(cell) != null);
@@ -186,8 +204,8 @@ internal sealed class MatchController
 
     public CastResult? ResolveChallenge()
     {
-        // Отключение уже могло попасть в GameSession до отложенного обновления очереди.
-        if (Turns.SkipUnavailablePlayer() || Turns.ActivePlayerId is not int playerId ||
+        ProcessEliminations();
+        if (Turns.ActivePlayerId is not int playerId ||
             Turns.Challenge is not { } request) return null;
 
         var caster = _wizards[playerId];
@@ -195,7 +213,7 @@ internal sealed class MatchController
         try
         {
             result = _resolvers[playerId].Submit(request, BuildContext(caster, request.TargetCell));
-            if (result.Outcome == CastOutcome.Applied)
+            if (caster.IsAlive && result.Outcome == CastOutcome.Applied)
                 TryCollect(playerId, caster.CurPosition);
         }
         catch (Exception exception)
@@ -205,7 +223,7 @@ internal sealed class MatchController
         finally
         {
             Turns.FinishChallenge(result.Outcome is CastOutcome.Applied or CastOutcome.Miscast);
-            Turns.SkipUnavailablePlayer();
+            ProcessEliminations();
         }
         return result;
     }

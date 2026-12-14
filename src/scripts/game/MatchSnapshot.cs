@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Serialization;
 using Godot;
 using WizardBattle.Session;
@@ -10,14 +12,18 @@ public sealed record MatchSnapshot(
     LobbySettings Settings,
     TurnSnapshot Turn,
     WizardSnapshot[] Wizards,
-    PickupSnapshot[] Pickups);
+    PickupSnapshot[] Pickups)
+{
+    [JsonIgnore] public IEnumerable<WizardSnapshot> LivingWizards => Wizards.Where(w => w.IsAlive);
+}
 
 public sealed record TurnSnapshot(int Round, int? ActivePlayerId, bool HasMoved, bool HasCast,
     double TurnSecondsLeft, double? WriteSecondsLeft);
 
 public sealed record WizardSnapshot(int PlayerId, string Name, int X, int Y, int Health, int MaxHealth,
-    bool IsConnected)
+    bool IsConnected, int? EliminationOrder)
 {
+    [JsonIgnore] public bool IsAlive => Health > 0 && IsConnected;
     [JsonIgnore] public Vector2I CurPosition => new(X, Y);
 }
 

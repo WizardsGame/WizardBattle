@@ -11,7 +11,22 @@ public sealed class WizardState(string name, Vector2I position, int speed)
     public int Speed { get; } = speed;
     public int MaxHealth { get; } = 100;
     public int Health { get; private set; } = 100;
+    public bool IsAlive => Health > 0;
+    public int? EliminationOrder { get; private set; }
 
-    internal void TakeDamage(int amount) => Health = Math.Max(0, Health - amount);
-    internal void Heal(int amount) => Health = Math.Min(MaxHealth, Health + amount);
+    internal void TakeDamage(int amount)
+    {
+        if (amount > 0) Health = Math.Max(0, Health - amount);
+    }
+
+    internal void Heal(int amount)
+    {
+        if (IsAlive && amount > 0) Health += Math.Min(MaxHealth - Health, amount);
+    }
+
+    internal void Eliminate(int order)
+    {
+        Health = 0;
+        EliminationOrder ??= order;
+    }
 }
