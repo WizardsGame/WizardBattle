@@ -122,7 +122,7 @@ public partial class MatchLeftPanel : PanelContainer
             {
                 Text = wizard switch
                 {
-                    { IsConnected: false } => $"{wizard.Name} — отключился",
+                    { EliminationReason: EliminationReason.Disconnected } => $"{wizard.Name} — отключился",
                     { IsAlive: false } => $"{wizard.Name} — выбыл",
                     _ => $"{wizard.Name} — {wizard.Health}/{wizard.MaxHealth} HP"
                 },

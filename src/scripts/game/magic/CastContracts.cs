@@ -8,7 +8,8 @@ public enum CastOutcome
     Applied,             // ответ верный, эффект применён
     Miscast,             // ответ неверный, применено наказание
     Rejected,            // ответ верный, но цель/действие недопустимы
-    ConfigurationError   // задание или заклинание не найдено — без наказания
+    ConfigurationError,  // задание или заклинание не найдено — без наказания
+    TargetLost           // цель выбыла во время ввода, попытка сохранена
 }
 
 public sealed record InventoryWordData(string Word, IReadOnlyList<SpellOption> Options);

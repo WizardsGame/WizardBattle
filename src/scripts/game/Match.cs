@@ -174,12 +174,12 @@ public partial class Match : Node2D
     private void OnPlayersChanged()
     {
         if (!_network.AreScenesReady) return;
-        _controller.ProcessEliminations();
+        int? cancelledCaster = _controller.OnPlayersChanged();
         // Игрок мог отключиться прямо во время рассылки снимка.
-        Callable.From(RefreshPlayers).CallDeferred();
+        Callable.From(() => RefreshPlayers(cancelledCaster)).CallDeferred();
     }
 
-    private void RefreshPlayers()
+    private void RefreshPlayers(int? cancelledCaster)
     {
         if (!IsInsideTree() || !_network.AreScenesReady) return;
         if (_session.Players.Count == 0)
@@ -189,6 +189,8 @@ public partial class Match : Node2D
         }
         // Уход игрока меняет список даже во время чужого хода.
         PublishState();
+        if (cancelledCaster is int playerId)
+            _network.SendCastResult(playerId, CastOutcome.TargetLost);
     }
 
     public override void _Process(double delta)
@@ -710,6 +712,7 @@ public partial class Match : Node2D
             CastOutcome.Applied => "Заклинание применено.",
             CastOutcome.Miscast => "Ответ неверный. Сработало наказание.",
             CastOutcome.Rejected => "Заклинание нельзя применить к этой цели.",
+            CastOutcome.TargetLost => "Цель выбыла. Слово сохранено, можно выбрать другую цель.",
             _ => "Не удалось применить заклинание. Проверьте настройки урока."
         });
     }

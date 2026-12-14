@@ -235,7 +235,11 @@ public partial class MatchNetwork : Node
             SendSnapshot(snapshot);
         }
         else if (!_session.IsHost)
-            RpcId(HostId, MethodName.ConfirmResults);
+        {
+            var error = RpcId(HostId, MethodName.ConfirmResults);
+            if (error != Error.Ok)
+                GD.PushWarning($"Не удалось подтвердить получение результатов матча: {error}.");
+        }
 
         AreScenesReady = false;
         Callable.From(OpenResults).CallDeferred();

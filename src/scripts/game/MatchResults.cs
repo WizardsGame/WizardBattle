@@ -69,7 +69,7 @@ public partial class MatchResults : CanvasLayer
             row.SetTooltipText(1, wizard.Name);
             row.SetText(2, wizard switch
             {
-                { IsConnected: false } => "Отключился",
+                { EliminationReason: EliminationReason.Disconnected } => "Отключился",
                 { IsAlive: false } => "Выбыл",
                 _ when wizard.PlayerId == result.WinnerId => "Победитель",
                 _ => "В живых"

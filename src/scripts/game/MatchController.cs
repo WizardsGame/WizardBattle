@@ -40,7 +40,8 @@ internal sealed class MatchController
         {
             var wizard = pair.Value;
             return new WizardSnapshot(pair.Key, wizard.Name, wizard.CurPosition.X, wizard.CurPosition.Y,
-                wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key), wizard.EliminationOrder);
+                wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key),
+                wizard.EliminationOrder, wizard.EliminationReason);
         }).ToArray(),
         _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray(),
         result);
@@ -60,7 +61,7 @@ internal sealed class MatchController
     {
         Map = map;
         _settings = settings;
-        // В сетевом матче это живой список GameSession, а состав магов сохраняется до конца.
+        // Состав магов фиксируем при первом ходе, подключения отслеживаем до конца матча.
         _connectedPlayers = players;
         _registry = registry;
         registry?.Build();
@@ -84,7 +85,7 @@ internal sealed class MatchController
                 _resolvers.Add(id, new CastResolver(lesson, registry));
         }
 
-        Turns = new TurnManager(_wizards.Keys, settings.MaxRound, settings.TimePerTurn, settings.TimeToWrite,
+        Turns = new TurnManager(settings.MaxRound, settings.TimePerTurn, settings.TimeToWrite,
             id => _connectedPlayers.ContainsKey(id) && _wizards[id].IsAlive);
 
         if (lesson != null && registry != null)
@@ -149,8 +150,20 @@ internal sealed class MatchController
 
     public void StartTurns()
     {
-        Turns.Start();
+        if (Turns.Round != 0) return;
+        RemoveAbsentPlayers();
+        Turns.Start(_wizards.Keys);
         ProcessEliminations();
+    }
+
+    private void RemoveAbsentPlayers()
+    {
+        // Кто не дождался старта, не занимает место в очереди и итоговой таблице.
+        foreach (int id in _wizards.Keys.Except(_connectedPlayers.Keys).ToArray())
+        {
+            _wizards.Remove(id);
+            _resolvers.Remove(id);
+        }
     }
 
     public bool TryEndTurn(int playerId, int round)
@@ -173,7 +186,27 @@ internal sealed class MatchController
             Finish(MatchEndReason.RoundLimit);
     }
 
-    public void ProcessEliminations()
+    public int? OnPlayersChanged()
+    {
+        if (Turns.Round == 0)
+        {
+            RemoveAbsentPlayers();
+            return null;
+        }
+
+        ProcessEliminations();
+        if (Turns.ActivePlayerId is not int casterId || Turns.Challenge is not { } challenge)
+            return null;
+
+        // Для заклинаний по области пустая клетка может оставаться допустимой целью.
+        var context = BuildContext(_wizards[casterId], challenge.TargetCell);
+        if (_resolvers[casterId].CanStart(challenge.ChallengeId, context)) return null;
+
+        Turns.FinishChallenge(spent: false);
+        return casterId;
+    }
+
+    private void ProcessEliminations()
     {
         if (_finalSnapshot != null) return;
         // Все погибшие от одного действия выбывают одновременно, независимо от порядка обхода клеток.
@@ -184,11 +217,10 @@ internal sealed class MatchController
                 continue;
 
             order ??= ++_eliminationOrder;
-            wizard.Eliminate(order.Value);
+            wizard.Eliminate(order.Value, wizard.IsAlive ? EliminationReason.Disconnected : EliminationReason.Death);
             _resolvers.Remove(id);
         }
 
-        if (Turns.Round == 0) return;
         int alive = _wizards.Values.Count(w => w.IsAlive);
         if (_connectedPlayers.Count == 0)
             Finish(MatchEndReason.AllDisconnected);

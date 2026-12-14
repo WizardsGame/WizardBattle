@@ -34,7 +34,7 @@ public sealed record TurnSnapshot(int Round, int? ActivePlayerId, bool HasMoved,
     double TurnSecondsLeft, double? WriteSecondsLeft);
 
 public sealed record WizardSnapshot(int PlayerId, string Name, int X, int Y, int Health, int MaxHealth,
-    bool IsConnected, int? EliminationOrder)
+    bool IsConnected, int? EliminationOrder, EliminationReason? EliminationReason)
 {
     [JsonIgnore] public bool IsAlive => Health > 0 && IsConnected;
     [JsonIgnore] public Vector2I CurPosition => new(X, Y);

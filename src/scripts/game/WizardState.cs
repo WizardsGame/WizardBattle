@@ -3,6 +3,12 @@ using Godot;
 
 namespace WizardBattle.Game;
 
+public enum EliminationReason
+{
+    Death,
+    Disconnected
+}
+
 // Состояние мага в клетках карты, независимо от его узла в сцене.
 public sealed class WizardState(string name, Vector2I position, int speed)
 {
@@ -13,6 +19,7 @@ public sealed class WizardState(string name, Vector2I position, int speed)
     public int Health { get; private set; } = 100;
     public bool IsAlive => Health > 0;
     public int? EliminationOrder { get; private set; }
+    public EliminationReason? EliminationReason { get; private set; }
 
     internal void TakeDamage(int amount)
     {
@@ -24,9 +31,11 @@ public sealed class WizardState(string name, Vector2I position, int speed)
         if (IsAlive && amount > 0) Health += Math.Min(MaxHealth - Health, amount);
     }
 
-    internal void Eliminate(int order)
+    internal void Eliminate(int order, EliminationReason reason)
     {
+        if (EliminationOrder != null) return;
         Health = 0;
-        EliminationOrder ??= order;
+        EliminationOrder = order;
+        EliminationReason = reason;
     }
 }
