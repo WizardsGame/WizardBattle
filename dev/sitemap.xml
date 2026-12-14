@@ -29,6 +29,10 @@
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
+         <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Game/EliminationReason/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
          <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Game/Fireball/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
@@ -61,7 +65,19 @@
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
+         <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Game/MatchEndReason/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
          <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Game/MatchLeftPanel/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
+         <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Game/MatchResult/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
+         <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Game/MatchResults/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
@@ -70,6 +86,10 @@
     </url>
     <url>
          <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Game/PickupSnapshot/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
+         <loc>https://wizardsgame.github.io/WizardBattle/dev/API/Game/PlayerStanding/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
