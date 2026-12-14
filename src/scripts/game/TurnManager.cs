@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Diagnostics;
+using WizardBattle.Lessons;
 
 namespace WizardBattle.Game;
 
@@ -17,12 +18,13 @@ internal sealed class TurnManager
     private double _turnBudget;
     private int _index = -1;
 
-    public int Round { get; private set; } = 1;
+    public int Round { get; private set; }
     public int? ActivePlayerId => _index < 0 ? null : _order[_index];
     public bool HasMoved { get; private set; }
     public bool HasCast { get; private set; }
 
-    public bool IsWriting { get; private set; }
+    public CastRequest? Challenge { get; private set; }
+    public bool IsWriting => Challenge.HasValue;
     public double TurnSecondsLeft => IsWriting ? _turnBudget : Math.Max(0, _turnBudget - _clock.Elapsed.TotalSeconds);
     public double WriteSecondsLeft => IsWriting ? Math.Max(0, _timeToWrite - _clock.Elapsed.TotalSeconds) : 0;
 
@@ -34,6 +36,12 @@ internal sealed class TurnManager
         _timePerTurn = timePerTurn;
         _timeToWrite = timeToWrite;
         _canPlay = canPlay;
+    }
+
+    public void Start()
+    {
+        if (Round != 0) return;
+        Round = 1;
         Advance();
     }
 
@@ -43,19 +51,29 @@ internal sealed class TurnManager
     public bool CanMove(int playerId) => !HasMoved && CanAct(playerId);
     public bool CanCast(int playerId) => !HasCast && CanAct(playerId);
 
-    public bool TryStartChallenge(int playerId)
+    public bool TryStartChallenge(int playerId, CastRequest request)
     {
         if (!CanCast(playerId)) return false;
         _turnBudget = TurnSecondsLeft;
-        IsWriting = true;
+        Challenge = request;
         _clock.Restart();
+        return true;
+    }
+
+    public bool TryUpdateAnswer(int playerId, string challengeId, string sentence)
+    {
+        if (ActivePlayerId != playerId || !_canPlay(playerId) || Challenge is not { } request ||
+            request.ChallengeId != challengeId || WriteSecondsLeft <= 0 ||
+            sentence == null || sentence.Length > SentenceMarkup.MaxSentenceLength) return false;
+
+        Challenge = request with { SubmittedSentence = sentence };
         return true;
     }
 
     public void FinishChallenge(bool spent)
     {
         HasCast = spent;
-        IsWriting = false;
+        Challenge = null;
         _clock.Restart();
     }
 
@@ -84,7 +102,7 @@ internal sealed class TurnManager
 
     private void Advance()
     {
-        IsWriting = false;
+        Challenge = null;
         _clock.Reset();
         _turnBudget = 0;
         HasMoved = false;

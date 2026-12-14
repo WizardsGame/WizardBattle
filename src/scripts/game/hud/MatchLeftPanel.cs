@@ -61,6 +61,11 @@ public partial class MatchLeftPanel : PanelContainer
     public void SetTurn(MatchSnapshot snapshot, int localPlayerId)
     {
         _turnClock.Visible = snapshot.Turn.ActivePlayerId != null;
+        if (snapshot.Turn.Round == 0)
+        {
+            _turnStatus.Text = "Ожидаем готовности игроков…";
+            return;
+        }
         var active = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == snapshot.Turn.ActivePlayerId);
         string status = active switch
         {

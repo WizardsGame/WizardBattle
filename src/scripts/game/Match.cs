@@ -102,6 +102,7 @@ public partial class Match : Node2D
         GetNode<Control>("%ScreenLayout").Hide();
         GetNode<Control>("%MatchLoading").Show();
         _network.AllScenesReady += StartArena;
+        _network.AllArenasReady += StartTurns;
         _network.SnapshotReceived += ApplySnapshot;
         _network.MoveRequested += OnMoveRequested;
         _network.MoveResolved += OnMoveResolved;
@@ -118,6 +119,7 @@ public partial class Match : Node2D
     {
         _session.PlayersChanged -= OnPlayersChanged;
         _network.AllScenesReady -= StartArena;
+        _network.AllArenasReady -= StartTurns;
         _network.SnapshotReceived -= ApplySnapshot;
         _network.MoveRequested -= OnMoveRequested;
         _network.MoveResolved -= OnMoveResolved;
@@ -156,6 +158,19 @@ public partial class Match : Node2D
         }
     }
 
+    private void StartTurns()
+    {
+        _controller.Turns.Start();
+        PublishState();
+    }
+
+    private void OnArenaRendered()
+    {
+        if (!IsInsideTree()) return;
+        if (_isOffline) StartTurns();
+        else _network.ArenaReady();
+    }
+
     private void OnPlayersChanged()
     {
         // Игрок мог отключиться прямо во время рассылки снимка.
@@ -165,7 +180,7 @@ public partial class Match : Node2D
     private void RefreshPlayers()
     {
         if (!IsInsideTree() || !_network.AreScenesReady) return;
-        _controller.RefreshPlayers();
+        _controller.Turns.SkipUnavailablePlayer();
         // Уход игрока меняет список даже во время чужого хода.
         PublishState();
     }
@@ -222,9 +237,20 @@ public partial class Match : Node2D
                 World.Render(CurrentMap);
             }
 
+            bool firstSnapshot = _snapshot == null;
             RenderState(snapshot);
             GetNode<Control>("%MatchLoading").Hide();
             GetNode<Control>("%ScreenLayout").Show();
+            if (firstSnapshot)
+            {
+                // В headless-режиме нет отрисовки, достаточно завершить обработку кадра.
+                if (DisplayServer.GetName() == "headless")
+                    GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(OnArenaRendered),
+                        (uint)ConnectFlags.OneShot);
+                else
+                    RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw,
+                        Callable.From(OnArenaRendered), (uint)ConnectFlags.OneShot);
+            }
         }
         catch (Exception exception)
         {
@@ -638,15 +664,16 @@ public partial class Match : Node2D
     private void OnAnswerReceived(int playerId, string challengeId, string sentence, bool submit)
     {
         if (!_session.IsHost || _controller == null) return;
-        if (_controller.TryUpdateAnswer(playerId, challengeId, sentence) && submit)
+        if (_controller.Turns.TryUpdateAnswer(playerId, challengeId, sentence) && submit)
             ResolveChallenge();
     }
 
     private void ResolveChallenge()
     {
-        int playerId = _controller.Turns.ActivePlayerId.Value;
-        var result = _controller.ResolveChallenge();
+        if (_controller.Turns.ActivePlayerId is not int playerId) return;
+        var resolved = _controller.ResolveChallenge();
         PublishState();
+        if (resolved is not { } result) return;
         if (_isOffline)
         {
             OnCastResolved(result.Outcome);

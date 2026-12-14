@@ -15,6 +15,11 @@ public partial class CastSpellWindow : PanelContainer
     private readonly List<LineEdit> _answerInputs = new();
 
     private SpellOption _option;
+    private const ulong DraftIntervalMs = 100;
+    private ulong _nextDraftAt;
+    private string _lastDraft;
+    private string _draft;
+    private bool _lastSecond;
 
     public override void _Ready()
     {
@@ -28,13 +33,36 @@ public partial class CastSpellWindow : PanelContainer
     public void ShowChallenge(string word, SpellOption option)
     {
         _option = option;
+        _nextDraftAt = 0;
+        _draft = _lastDraft = string.Empty;
+        _lastSecond = false;
         _wordLabel.Text = $"Слово: {word}";
         BuildSentence();
         UpdateSpeakButton();
         if (_answerInputs.Count > 0) _answerInputs[0].GrabFocus();
     }
 
-    public void SetTime(int seconds, int maximum) => _countDown.SetTime(seconds, maximum);
+    public void SetTime(int seconds, int maximum)
+    {
+        _lastSecond = seconds <= 1;
+        _countDown.SetTime(seconds, maximum);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_draft != _lastDraft && IsVisibleInTree()) FlushDraft();
+    }
+
+    private void FlushDraft()
+    {
+        if (_draft == _lastDraft) return;
+        ulong now = Time.GetTicksMsec();
+        // Очистку и последние правки перед тайм-аутом передаём без задержки.
+        if (_draft.Length > 0 && !_lastSecond && now < _nextDraftAt) return;
+        _nextDraftAt = now + DraftIntervalMs;
+        _lastDraft = _draft;
+        AnswerChanged?.Invoke(_option.ChallengeId, _draft, false);
+    }
 
     private void BuildSentence()
     {
@@ -68,6 +96,7 @@ public partial class CastSpellWindow : PanelContainer
         var input = new LineEdit
         {
             CustomMinimumSize = new Vector2(115, 36),
+            MaxLength = SentenceMarkup.MaxSentenceLength,
             PlaceholderText = "…",
             Alignment = HorizontalAlignment.Center,
             KeepEditingOnTextSubmit = true
@@ -78,7 +107,8 @@ public partial class CastSpellWindow : PanelContainer
             bool complete = TryGetSubmission(out var sentence);
             _speakButton.Disabled = !complete;
             // Очистка любого поля должна отменить и предыдущий полный ответ на хосте.
-            AnswerChanged?.Invoke(_option.ChallengeId, sentence ?? string.Empty, false);
+            _draft = sentence ?? string.Empty;
+            FlushDraft();
         };
         input.TextSubmitted += _ => Submit();
         _answerInputs.Add(input);
