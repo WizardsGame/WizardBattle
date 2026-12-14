@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace WizardBattle.Game;
@@ -55,11 +56,17 @@ public partial class MatchLeftPanel : PanelContainer
         SetSpellEnabled(false);
     }
 
-    public void SetTurn(int round, int maxRound, WizardSnapshot active, int localPlayerId)
+    public void SetTurn(MatchSnapshot snapshot, int localPlayerId)
     {
-        string status = active == null ? "Ходы завершены" :
-            active.PlayerId == localPlayerId ? "Ваш ход" : $"Ходит {active.Name}";
-        _turnStatus.Text = $"Раунд {round} / {maxRound}\n{status}";
+        var active = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == snapshot.Turn.ActivePlayerId);
+        string status = active switch
+        {
+            null when snapshot.Wizards.All(w => !w.IsConnected) => "Все игроки отключились",
+            null => "Ходы завершены",
+            _ when active.PlayerId == localPlayerId => "Ваш ход",
+            _ => $"Ходит {active.Name}"
+        };
+        _turnStatus.Text = $"Раунд {snapshot.Turn.Round} / {snapshot.Settings.MaxRound}\n{status}";
     }
 
     public void SetHealth(double current, double maximum)
@@ -98,7 +105,9 @@ public partial class MatchLeftPanel : PanelContainer
         foreach (var wizard in players)
             _inventoryList.AddChild(new Label
             {
-                Text = $"{wizard.Name} — {wizard.Health}/{wizard.MaxHealth} HP",
+                Text = wizard.IsConnected
+                    ? $"{wizard.Name} — {wizard.Health}/{wizard.MaxHealth} HP"
+                    : $"{wizard.Name} — отключился",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart
             });
         SetCastStatus("Перетаскивайте карту средней кнопкой мыши.");

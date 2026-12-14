@@ -17,6 +17,7 @@ internal sealed class MatchController
 
     private readonly SpellRegistry _registry;
     private readonly LobbySettings _settings;
+    private readonly IReadOnlyDictionary<int, string> _connectedPlayers;
     private readonly Dictionary<int, WizardState> _wizards = new();
     private readonly Dictionary<int, CastResolver> _resolvers = new();
     private readonly Dictionary<Vector2I, string> _pickups = new();
@@ -34,7 +35,7 @@ internal sealed class MatchController
         {
             var wizard = pair.Value;
             return new WizardSnapshot(pair.Key, wizard.Name, wizard.CurPosition.X, wizard.CurPosition.Y,
-                wizard.Health, wizard.MaxHealth);
+                wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key));
         }).ToArray(),
         _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray());
 
@@ -53,6 +54,8 @@ internal sealed class MatchController
     {
         Map = map;
         _settings = settings;
+        // В сетевом матче это живой список GameSession, а состав магов сохраняется до конца.
+        _connectedPlayers = players;
         _registry = registry;
         registry?.Build();
 
@@ -75,9 +78,8 @@ internal sealed class MatchController
                 _resolvers.Add(id, new CastResolver(lesson, registry));
         }
 
-        // В сетевом матче players - актуальный список игроков GameSession.
         Turns = new TurnManager(_wizards.Keys, settings.MaxRound,
-            id => players.ContainsKey(id) && _wizards[id].Health > 0);
+            id => _connectedPlayers.ContainsKey(id) && _wizards[id].Health > 0);
 
         if (lesson != null && registry != null)
             SpawnPickups(lesson, cells.Except(starts).ToArray());

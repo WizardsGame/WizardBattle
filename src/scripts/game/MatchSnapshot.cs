@@ -14,7 +14,8 @@ public sealed record MatchSnapshot(
 
 public sealed record TurnSnapshot(int Round, int? ActivePlayerId, bool HasMoved, bool HasCast);
 
-public sealed record WizardSnapshot(int PlayerId, string Name, int X, int Y, int Health, int MaxHealth)
+public sealed record WizardSnapshot(int PlayerId, string Name, int X, int Y, int Health, int MaxHealth,
+    bool IsConnected)
 {
     [JsonIgnore] public Vector2I CurPosition => new(X, Y);
 }

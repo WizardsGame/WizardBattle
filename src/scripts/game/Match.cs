@@ -157,13 +157,15 @@ public partial class Match : Node2D
     private void OnPlayersChanged()
     {
         // Игрок мог отключиться прямо во время рассылки снимка.
-        Callable.From(RefreshTurn).CallDeferred();
+        Callable.From(RefreshPlayers).CallDeferred();
     }
 
-    private void RefreshTurn()
+    private void RefreshPlayers()
     {
-        if (IsInsideTree() && _network.AreScenesReady && _controller.Turns.SkipUnavailablePlayer())
-            PublishState();
+        if (!IsInsideTree() || !_network.AreScenesReady) return;
+        _controller.Turns.SkipUnavailablePlayer();
+        // Уход игрока меняет список даже во время чужого хода.
+        PublishState();
     }
 
     private void PublishState()
@@ -458,8 +460,7 @@ public partial class Match : Node2D
             _snapshot?.Turn.ActivePlayerId != snapshot.Turn.ActivePlayerId;
         _snapshot = snapshot;
         _localWizard = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
-        var active = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == snapshot.Turn.ActivePlayerId);
-        _leftPanel.SetTurn(snapshot.Turn.Round, snapshot.Settings.MaxRound, active, _localPlayerId);
+        _leftPanel.SetTurn(snapshot, _localPlayerId);
 
         foreach (var id in _wizardViews.Keys.Except(snapshot.Wizards.Select(w => w.PlayerId)).ToArray())
         {
