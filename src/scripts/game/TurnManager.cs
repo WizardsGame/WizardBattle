@@ -100,19 +100,26 @@ internal sealed class TurnManager
         return true;
     }
 
-    private void Advance()
+    public void Stop()
     {
         Challenge = null;
         _clock.Reset();
         _turnBudget = 0;
         HasMoved = false;
         HasCast = false;
+        _index = -1;
+    }
+
+    private void Advance()
+    {
+        int previous = _index;
+        Stop();
 
         // Не больше одного обхода, даже если выбыли все игроки.
         for (int step = 1; step <= _order.Length; step++)
         {
-            int next = (_index + step) % _order.Length;
-            bool newRound = next <= _index;
+            int next = (previous + step) % _order.Length;
+            bool newRound = next <= previous;
             if (newRound && Round >= _maxRound) break;
             if (!_canPlay(_order[next])) continue;
 
@@ -122,7 +129,5 @@ internal sealed class TurnManager
             _clock.Start();
             return;
         }
-
-        _index = -1;
     }
 }

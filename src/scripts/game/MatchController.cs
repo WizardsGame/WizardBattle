@@ -22,13 +22,16 @@ internal sealed class MatchController
     private readonly Dictionary<int, CastResolver> _resolvers = new();
     private readonly Dictionary<Vector2I, string> _pickups = new();
     private int _eliminationOrder;
+    private MatchSnapshot _finalSnapshot;
 
     public MapData Map { get; }
     public TurnManager Turns { get; }
     public IReadOnlyDictionary<int, WizardState> Wizards => _wizards;
     public IReadOnlyDictionary<Vector2I, string> Pickups => _pickups;
 
-    public MatchSnapshot CreateSnapshot() => new(
+    public MatchSnapshot CreateSnapshot() => _finalSnapshot ?? BuildSnapshot(null);
+
+    private MatchSnapshot BuildSnapshot(MatchResult result) => new(
         Map.Id,
         _settings,
         new TurnSnapshot(Turns.Round, Turns.ActivePlayerId, Turns.HasMoved, Turns.HasCast,
@@ -39,7 +42,8 @@ internal sealed class MatchController
             return new WizardSnapshot(pair.Key, wizard.Name, wizard.CurPosition.X, wizard.CurPosition.Y,
                 wizard.Health, wizard.MaxHealth, _connectedPlayers.ContainsKey(pair.Key), wizard.EliminationOrder);
         }).ToArray(),
-        _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray());
+        _pickups.Select(pair => new PickupSnapshot(pair.Value, pair.Key.X, pair.Key.Y)).ToArray(),
+        result);
 
     public static MapData LoadArena(string[] paths, int index)
     {
@@ -143,8 +147,35 @@ internal sealed class MatchController
     public IEnumerable<InventoryWordData> InventoryFor(int playerId) =>
         _resolvers.TryGetValue(playerId, out var resolver) ? resolver.Inventory : [];
 
+    public void StartTurns()
+    {
+        Turns.Start();
+        ProcessEliminations();
+    }
+
+    public bool TryEndTurn(int playerId, int round)
+    {
+        if (Turns.Round != round || !Turns.TryEndTurn(playerId)) return false;
+        CheckRoundLimit();
+        return true;
+    }
+
+    public bool TryExpireTurn()
+    {
+        if (!Turns.TryExpireTurn()) return false;
+        CheckRoundLimit();
+        return true;
+    }
+
+    private void CheckRoundLimit()
+    {
+        if (Turns.ActivePlayerId == null && Turns.Round >= _settings.MaxRound)
+            Finish(MatchEndReason.RoundLimit);
+    }
+
     public void ProcessEliminations()
     {
+        if (_finalSnapshot != null) return;
         // Все погибшие от одного действия выбывают одновременно, независимо от порядка обхода клеток.
         int? order = null;
         foreach (var (id, wizard) in _wizards)
@@ -157,7 +188,39 @@ internal sealed class MatchController
             _resolvers.Remove(id);
         }
 
-        Turns.SkipUnavailablePlayer();
+        if (Turns.Round == 0) return;
+        int alive = _wizards.Values.Count(w => w.IsAlive);
+        if (_connectedPlayers.Count == 0)
+            Finish(MatchEndReason.AllDisconnected);
+        else if (alive == 0)
+            Finish(MatchEndReason.AllEliminated);
+        // При запуске с одним магом оставляем возможность играть до лимита раундов.
+        else if (alive == 1 && _wizards.Count > 1)
+            Finish(MatchEndReason.LastWizardStanding);
+        else if (Turns.SkipUnavailablePlayer())
+            CheckRoundLimit();
+    }
+
+    private void Finish(MatchEndReason reason)
+    {
+        Turns.Stop();
+        // Живые идут по убыванию HP, затем выбывшие от последнего к первому.
+        // Одинаковый результат даёт общее место, например 1, 2, 2, 4.
+        var groups = _wizards
+            .OrderByDescending(pair => pair.Value.Health)
+            .ThenByDescending(pair => pair.Value.EliminationOrder)
+            .GroupBy(pair => (pair.Value.Health, pair.Value.EliminationOrder));
+        var standings = new List<PlayerStanding>();
+        foreach (var group in groups)
+        {
+            int place = standings.Count + 1;
+            foreach (var player in group)
+                standings.Add(new PlayerStanding(player.Key, place));
+        }
+
+        int? winnerId = reason == MatchEndReason.LastWizardStanding ? standings[0].PlayerId : null;
+        // Выход из комнаты после финала не должен менять результат или HP победителя.
+        _finalSnapshot = BuildSnapshot(new MatchResult(reason, winnerId, standings.ToArray()));
     }
 
     private WizardState FindWizardAt(Vector2I cell) =>

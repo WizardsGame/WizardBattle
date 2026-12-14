@@ -368,6 +368,13 @@ public partial class MatchNetwork : Node
         return message;
     }
 
+    public void CloseEmptyMatch()
+    {
+        if (!_lobby.IsHosting || !AreScenesReady || _session.Players.Count != 0) return;
+        _notice = "Все игроки отключились. Матч завершён.";
+        LeaveMatch();
+    }
+
     public void FailMatch(string message = "Не удалось загрузить арену. Матч отменён.")
     {
         if (_closing) return;

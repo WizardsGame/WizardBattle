@@ -160,7 +160,7 @@ public partial class Match : Node2D
 
     private void StartTurns()
     {
-        _controller.Turns.Start();
+        _controller.StartTurns();
         PublishState();
     }
 
@@ -182,6 +182,12 @@ public partial class Match : Node2D
     private void RefreshPlayers()
     {
         if (!IsInsideTree() || !_network.AreScenesReady) return;
+        if (_session.Players.Count == 0)
+        {
+            _network.CloseEmptyMatch();
+            return;
+        }
+        if (_snapshot?.Result != null) return;
         // Уход игрока меняет список даже во время чужого хода.
         PublishState();
     }
@@ -194,7 +200,7 @@ public partial class Match : Node2D
             var turns = _controller.Turns;
             if (turns.IsWriting && turns.WriteSecondsLeft <= 0)
                 ResolveChallenge();
-            else if (turns.TryExpireTurn())
+            else if (_controller.TryExpireTurn())
                 PublishState();
         }
         UpdateClock();
@@ -371,8 +377,7 @@ public partial class Match : Node2D
     {
         if (!_session.IsHost || _controller == null) return;
 
-        var turns = _controller.Turns;
-        bool accepted = turns.Round == round && turns.TryEndTurn(playerId);
+        bool accepted = _controller.TryEndTurn(playerId, round);
         if (accepted) PublishState();
         if (!_isOffline) _network.SendEndTurnResult(playerId, accepted);
     }
@@ -517,7 +522,7 @@ public partial class Match : Node2D
         _snapshot = snapshot;
         _sinceSnapshot.Restart();
         var local = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
-        _localWizard = local is { IsAlive: true } ? local : null;
+        _localWizard = snapshot.Result == null && local is { IsAlive: true } ? local : null;
         _leftPanel.SetTurn(snapshot, _localPlayerId);
 
         foreach (var id in _wizardViews.Keys.Except(snapshot.LivingWizards.Select(w => w.PlayerId)).ToArray())
@@ -548,7 +553,7 @@ public partial class Match : Node2D
                 _displayedWords = [];
                 _arenaCamera.ShowOverview(World.Ground, new Vector2I(CurrentMap.Width, CurrentMap.Height));
             }
-            _leftPanel.ShowPlayers(snapshot.Wizards, local != null);
+            _leftPanel.ShowPlayers(snapshot.Wizards, local is { IsAlive: false });
         }
         else
         {

@@ -12,10 +12,23 @@ public sealed record MatchSnapshot(
     LobbySettings Settings,
     TurnSnapshot Turn,
     WizardSnapshot[] Wizards,
-    PickupSnapshot[] Pickups)
+    PickupSnapshot[] Pickups,
+    MatchResult Result)
 {
     [JsonIgnore] public IEnumerable<WizardSnapshot> LivingWizards => Wizards.Where(w => w.IsAlive);
 }
+
+public enum MatchEndReason
+{
+    LastWizardStanding,
+    AllEliminated,
+    RoundLimit,
+    AllDisconnected
+}
+
+public sealed record MatchResult(MatchEndReason Reason, int? WinnerId, PlayerStanding[] Standings);
+
+public sealed record PlayerStanding(int PlayerId, int Place);
 
 public sealed record TurnSnapshot(int Round, int? ActivePlayerId, bool HasMoved, bool HasCast,
     double TurnSecondsLeft, double? WriteSecondsLeft);
