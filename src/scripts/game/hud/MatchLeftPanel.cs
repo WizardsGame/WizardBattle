@@ -61,19 +61,6 @@ public partial class MatchLeftPanel : PanelContainer
     public void SetTurn(MatchSnapshot snapshot, int localPlayerId)
     {
         _turnClock.Visible = snapshot.Turn.ActivePlayerId != null;
-        if (snapshot.Result is { } result)
-        {
-            _turnStatus.Text = result.Reason switch
-            {
-                MatchEndReason.LastWizardStanding =>
-                    $"Победитель — {snapshot.Wizards.Single(w => w.PlayerId == result.WinnerId).Name}",
-                MatchEndReason.AllEliminated => "Ничья. Все маги выбыли.",
-                MatchEndReason.RoundLimit => "Ничья. Достигнут лимит раундов.",
-                MatchEndReason.AllDisconnected => "Все игроки отключились",
-                _ => "Матч завершён"
-            };
-            return;
-        }
         if (snapshot.Turn.Round == 0)
         {
             _turnStatus.Text = "Ожидаем готовности игроков…";

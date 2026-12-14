@@ -187,7 +187,6 @@ public partial class Match : Node2D
             _network.CloseEmptyMatch();
             return;
         }
-        if (_snapshot?.Result != null) return;
         // Уход игрока меняет список даже во время чужого хода.
         PublishState();
     }
@@ -225,11 +224,19 @@ public partial class Match : Node2D
     {
         var snapshot = _controller.CreateSnapshot();
         ApplySnapshot(snapshot);
-        if (!_isOffline) _network.SendSnapshot(snapshot);
+        if (!_isOffline && snapshot.Result == null) _network.SendSnapshot(snapshot);
     }
 
     private void ApplySnapshot(MatchSnapshot snapshot)
     {
+        if (snapshot.Result != null)
+        {
+            _snapshot = snapshot;
+            ChangeInputMode(InputMode.Default);
+            _network.ShowResults(snapshot, _localPlayerId);
+            return;
+        }
+
         try
         {
             if (CurrentMap == null)
@@ -522,7 +529,7 @@ public partial class Match : Node2D
         _snapshot = snapshot;
         _sinceSnapshot.Restart();
         var local = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
-        _localWizard = snapshot.Result == null && local is { IsAlive: true } ? local : null;
+        _localWizard = local is { IsAlive: true } ? local : null;
         _leftPanel.SetTurn(snapshot, _localPlayerId);
 
         foreach (var id in _wizardViews.Keys.Except(snapshot.LivingWizards.Select(w => w.PlayerId)).ToArray())
@@ -680,7 +687,7 @@ public partial class Match : Node2D
         if (_controller.Turns.ActivePlayerId is not int playerId) return;
         var resolved = _controller.ResolveChallenge();
         PublishState();
-        if (resolved is not { } result) return;
+        if (_snapshot.Result != null || resolved is not { } result) return;
         if (_isOffline)
         {
             OnCastResolved(result.Outcome);

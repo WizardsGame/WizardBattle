@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scripts/game/MatchResults.cs" id="1_results"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 28.0
+content_margin_top = 18.0
+content_margin_right = 28.0
+content_margin_bottom = 22.0
+bg_color = Color(0.35, 0.35, 0.35, 1)
+
+[node name="MatchResults" type="CanvasLayer"]
+script = ExtResource("1_results")
+
+[node name="Background" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Background"]
+layout_mode = 2
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 15
+
+[node name="Panel" type="PanelContainer" parent="Background/Margin"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Content" type="VBoxContainer" parent="Background/Margin/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Background/Margin/Panel/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Результаты матча"
+horizontal_alignment = 1
+
+[node name="Outcome" type="Label" parent="Background/Margin/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.87, 0.55, 1)
+theme_override_font_sizes/font_size = 40
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Summary" type="Label" parent="Background/Margin/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Standings" type="Tree" parent="Background/Margin/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 0
+theme_override_constants/v_separation = 12
+theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/title_button_font_size = 18
+columns = 4
+column_titles_visible = true
+hide_root = true
+hide_folding = true
+scroll_horizontal_enabled = false
+
+[node name="MainMenu" type="Button" parent="Background/Margin/Panel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 50)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 22
+text = "В главное меню"
