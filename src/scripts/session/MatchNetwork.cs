@@ -26,11 +26,12 @@ public partial class MatchNetwork : Node
     public bool AreScenesReady { get; private set; }
     public event Action AllScenesReady;
     public event Action<MatchSnapshot> SnapshotReceived;
-    public event Action<int, Vector2I> MoveRequested;
+    public event Action<int, int, Vector2I> MoveRequested;
     public event Action<bool> MoveResolved;
     public event Action<int, int> EndTurnRequested;
     public event Action<bool> EndTurnResolved;
-    public event Action<int, CastRequest> CastRequested;
+    public event Action<int, int, string, Vector2I> ChallengeRequested;
+    public event Action<int, string, string, bool> AnswerReceived;
     public event Action<CastOutcome> CastResolved;
     public event Action<InventoryWordData[]> InventoryReceived;
 
@@ -223,18 +224,18 @@ public partial class MatchNetwork : Node
             EndTurnResolved?.Invoke(accepted);
     }
 
-    public Error RequestMove(Vector2I target)
+    public Error RequestMove(int round, Vector2I target)
     {
         if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
-        return RpcId(HostId, MethodName.ReceiveMove, target);
+        return RpcId(HostId, MethodName.ReceiveMove, round, target);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveMove(Vector2I target)
+    private void ReceiveMove(int round, Vector2I target)
     {
         int playerId = Multiplayer.GetRemoteSenderId();
         if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
-        MoveRequested?.Invoke(playerId, target);
+        MoveRequested?.Invoke(playerId, round, target);
     }
 
     public void SendMoveResult(int playerId, bool accepted)
@@ -250,18 +251,32 @@ public partial class MatchNetwork : Node
             MoveResolved?.Invoke(accepted);
     }
 
-    public Error RequestCast(CastRequest request)
+    public Error RequestChallenge(int round, string challengeId, Vector2I target)
     {
         if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
-        return RpcId(HostId, MethodName.ReceiveCast, request.ChallengeId, request.SubmittedSentence, request.TargetCell);
+        return RpcId(HostId, MethodName.ReceiveChallenge, round, challengeId, target);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveCast(string challengeId, string sentence, Vector2I target)
+    private void ReceiveChallenge(int round, string challengeId, Vector2I target)
     {
         int playerId = Multiplayer.GetRemoteSenderId();
         if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
-        CastRequested?.Invoke(playerId, new CastRequest(challengeId, sentence, target));
+        ChallengeRequested?.Invoke(playerId, round, challengeId, target);
+    }
+
+    public Error SendAnswer(string challengeId, string sentence, bool submit)
+    {
+        if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
+        return RpcId(HostId, MethodName.ReceiveAnswer, challengeId, sentence, submit);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveAnswer(string challengeId, string sentence, bool submit)
+    {
+        int playerId = Multiplayer.GetRemoteSenderId();
+        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
+        AnswerReceived?.Invoke(playerId, challengeId, sentence, submit);
     }
 
     public void SendCastResult(int playerId, CastOutcome outcome)

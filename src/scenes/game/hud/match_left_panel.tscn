@@ -38,6 +38,12 @@ text = "Раунд 1 / 100\nВаш ход"
 horizontal_alignment = 1
 autowrap_mode = 3
 
+[node name="TurnClock" type="Label" parent="PanelMargin/PanelLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="HealthCenter" type="CenterContainer" parent="PanelMargin/PanelLayout" unique_id=780505440]
 unique_name_in_owner = true
 layout_mode = 2

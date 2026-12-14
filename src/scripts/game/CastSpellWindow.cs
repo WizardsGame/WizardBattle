@@ -6,7 +6,7 @@ using WizardBattle.Lessons;
 
 public partial class CastSpellWindow : PanelContainer
 {
-    public event Action<string, string> Submitted;
+    public event Action<string, string, bool> AnswerChanged;
 
     private CountDown _countDown;
     private Label _wordLabel;
@@ -22,22 +22,19 @@ public partial class CastSpellWindow : PanelContainer
         _wordLabel = GetNode<Label>("%TitleLabel");
         _speakButton = GetNode<Button>("%SpeakButton");
         _sentenceFlow = GetNode<HFlowContainer>("%SentenceFlow");
-        _countDown.Expired += () => Submit(expired: true);
         _speakButton.Pressed += () => Submit();
     }
 
-    public void ShowChallenge(string word, SpellOption option, int durationSeconds)
+    public void ShowChallenge(string word, SpellOption option)
     {
         _option = option;
         _wordLabel.Text = $"Слово: {word}";
         BuildSentence();
         UpdateSpeakButton();
         if (_answerInputs.Count > 0) _answerInputs[0].GrabFocus();
-        _countDown.DurationSeconds = durationSeconds;
-        _countDown.StartCountdown();
     }
 
-    public void StopCountdown() => _countDown.StopCountdown();
+    public void SetTime(int seconds, int maximum) => _countDown.SetTime(seconds, maximum);
 
     private void BuildSentence()
     {
@@ -76,7 +73,13 @@ public partial class CastSpellWindow : PanelContainer
             KeepEditingOnTextSubmit = true
         };
         input.AddThemeFontSizeOverride("font_size", 22);
-        input.TextChanged += _ => UpdateSpeakButton();
+        input.TextChanged += _ =>
+        {
+            bool complete = TryGetSubmission(out var sentence);
+            _speakButton.Disabled = !complete;
+            // Очистка любого поля должна отменить и предыдущий полный ответ на хосте.
+            AnswerChanged?.Invoke(_option.ChallengeId, sentence ?? string.Empty, false);
+        };
         input.TextSubmitted += _ => Submit();
         _answerInputs.Add(input);
         _sentenceFlow.AddChild(input);
@@ -89,14 +92,13 @@ public partial class CastSpellWindow : PanelContainer
         _answerInputs.ConvertAll(input => input.Text),
         out sentence);
 
-    private void Submit(bool expired = false)
+    private void Submit()
     {
         if (!IsVisibleInTree()) return;
 
-        // Незаполненное задание по тайм-ауту засчитывается как неверный ответ.
-        if (TryGetSubmission(out var sentence) || expired)
+        if (TryGetSubmission(out var sentence))
         {
-            Submitted?.Invoke(_option.ChallengeId, sentence ?? string.Empty);
+            AnswerChanged?.Invoke(_option.ChallengeId, sentence, true);
             return;
         }
 

@@ -12,6 +12,7 @@ public partial class MatchLeftPanel : PanelContainer
     private ProgressBar _healthBar;
     private Label _healthText;
     private Label _turnStatus;
+    private Label _turnClock;
     private Label _castStatus;
     private Button _spellButton;
     private Button _endTurnButton;
@@ -29,6 +30,7 @@ public partial class MatchLeftPanel : PanelContainer
         _healthBar = GetNode<ProgressBar>("%HealthBar");
         _healthText = GetNode<Label>("%HealthText");
         _turnStatus = GetNode<Label>("%TurnStatus");
+        _turnClock = GetNode<Label>("%TurnClock");
         _castStatus = GetNode<Label>("%CastStatus");
         _spellButton = GetNode<Button>("%SpellButton");
         _spellButton.Disabled = true;
@@ -58,6 +60,7 @@ public partial class MatchLeftPanel : PanelContainer
 
     public void SetTurn(MatchSnapshot snapshot, int localPlayerId)
     {
+        _turnClock.Visible = snapshot.Turn.ActivePlayerId != null;
         var active = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == snapshot.Turn.ActivePlayerId);
         string status = active switch
         {
@@ -67,6 +70,13 @@ public partial class MatchLeftPanel : PanelContainer
             _ => $"Ходит {active.Name}"
         };
         _turnStatus.Text = $"Раунд {snapshot.Turn.Round} / {snapshot.Settings.MaxRound}\n{status}";
+    }
+
+    public void SetTime(int turn, int? write)
+    {
+        _turnClock.Text = write is int wrt
+            ? $"Ход на паузе — {turn / 60:00}:{turn % 60:00}\nВвод — {wrt / 60:00}:{wrt % 60:00}"
+            : $"Ход — {turn / 60:00}:{turn % 60:00}";
     }
 
     public void SetHealth(double current, double maximum)

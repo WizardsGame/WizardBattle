@@ -15,6 +15,7 @@ internal sealed class MatchController
     private const int PickupCopiesPerWord = 5;
     private const int SpawnAttempts = 100;
 
+    private CastRequest? _challenge;
     private readonly SpellRegistry _registry;
     private readonly LobbySettings _settings;
     private readonly IReadOnlyDictionary<int, string> _connectedPlayers;
@@ -30,7 +31,8 @@ internal sealed class MatchController
     public MatchSnapshot CreateSnapshot() => new(
         Map.Id,
         _settings,
-        new TurnSnapshot(Turns.Round, Turns.ActivePlayerId, Turns.HasMoved, Turns.HasCast),
+        new TurnSnapshot(Turns.Round, Turns.ActivePlayerId, Turns.HasMoved, Turns.HasCast,
+            Turns.TurnSecondsLeft, Turns.IsWriting ? Turns.WriteSecondsLeft : null),
         _wizards.Select(pair =>
         {
             var wizard = pair.Value;
@@ -78,7 +80,7 @@ internal sealed class MatchController
                 _resolvers.Add(id, new CastResolver(lesson, registry));
         }
 
-        Turns = new TurnManager(_wizards.Keys, settings.MaxRound,
+        Turns = new TurnManager(_wizards.Keys, settings.MaxRound, settings.TimePerTurn, settings.TimeToWrite,
             id => _connectedPlayers.ContainsKey(id) && _wizards[id].Health > 0);
 
         if (lesson != null && registry != null)
@@ -173,16 +175,40 @@ internal sealed class MatchController
         FindWizardAt = FindWizardAt
     };
 
-    public CastResult SubmitCast(int playerId, CastRequest request)
+    public void RefreshPlayers()
     {
-        if (!Turns.CanCast(playerId) || !_resolvers.TryGetValue(playerId, out var resolver) ||
-            !Map.IsWithinBoundary(request.TargetCell))
-            return CastResult.Rejected(null);
+        if (Turns.SkipUnavailablePlayer()) _challenge = null;
+    }
 
+    public bool TryStartChallenge(int playerId, int round, string challengeId, Vector2I target)
+    {
+        if (Turns.Round != round || !Turns.CanCast(playerId) ||
+            !_resolvers.TryGetValue(playerId, out var resolver) || !Map.IsWithinBoundary(target) ||
+            !resolver.CanStart(challengeId, BuildContext(_wizards[playerId], target)) ||
+            !Turns.TryStartChallenge(playerId)) return false;
+
+        // Цель фиксирует хост. Черновик ответа не включаем в публичный снимок.
+        _challenge = new CastRequest(challengeId, string.Empty, target);
+        return true;
+    }
+
+    public bool TryUpdateAnswer(int playerId, string challengeId, string sentence)
+    {
+        if (Turns.ActivePlayerId != playerId || _challenge is not { } request ||
+            request.ChallengeId != challengeId || Turns.WriteSecondsLeft <= 0) return false;
+
+        _challenge = request with { SubmittedSentence = sentence };
+        return true;
+    }
+
+    public CastResult ResolveChallenge()
+    {
+        int playerId = Turns.ActivePlayerId.Value;
+        var request = _challenge.Value;
+        _challenge = null;
         var caster = _wizards[playerId];
-        var result = resolver.Submit(request, BuildContext(caster, request.TargetCell));
-        if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
-            Turns.RecordCast();
+        var result = _resolvers[playerId].Submit(request, BuildContext(caster, request.TargetCell));
+        Turns.FinishChallenge(result.Outcome is CastOutcome.Applied or CastOutcome.Miscast);
         Turns.SkipUnavailablePlayer();
         if (result.Outcome == CastOutcome.Applied)
             TryCollect(playerId, caster.CurPosition);

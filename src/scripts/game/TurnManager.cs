@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Diagnostics;
 
 namespace WizardBattle.Game;
 
@@ -10,6 +11,10 @@ internal sealed class TurnManager
     private readonly int[] _order;
     private readonly int _maxRound;
     private readonly Func<int, bool> _canPlay;
+    private readonly Stopwatch _clock = new();
+    private readonly int _timePerTurn;
+    private readonly int _timeToWrite;
+    private double _turnBudget;
     private int _index = -1;
 
     public int Round { get; private set; } = 1;
@@ -17,32 +22,71 @@ internal sealed class TurnManager
     public bool HasMoved { get; private set; }
     public bool HasCast { get; private set; }
 
-    public TurnManager(IEnumerable<int> players, int maxRound, Func<int, bool> canPlay)
+    public bool IsWriting { get; private set; }
+    public double TurnSecondsLeft => IsWriting ? _turnBudget : Math.Max(0, _turnBudget - _clock.Elapsed.TotalSeconds);
+    public double WriteSecondsLeft => IsWriting ? Math.Max(0, _timeToWrite - _clock.Elapsed.TotalSeconds) : 0;
+
+    public TurnManager(IEnumerable<int> players, int maxRound, int timePerTurn, int timeToWrite,
+        Func<int, bool> canPlay)
     {
         _order = players.ToArray();
         _maxRound = maxRound;
+        _timePerTurn = timePerTurn;
+        _timeToWrite = timeToWrite;
         _canPlay = canPlay;
         Advance();
     }
 
-    public bool CanMove(int playerId) => ActivePlayerId == playerId && !HasMoved && _canPlay(playerId);
-    public bool CanCast(int playerId) => ActivePlayerId == playerId && !HasCast && _canPlay(playerId);
+    private bool CanAct(int playerId) =>
+        ActivePlayerId == playerId && !IsWriting && TurnSecondsLeft > 0 && _canPlay(playerId);
+
+    public bool CanMove(int playerId) => !HasMoved && CanAct(playerId);
+    public bool CanCast(int playerId) => !HasCast && CanAct(playerId);
+
+    public bool TryStartChallenge(int playerId)
+    {
+        if (!CanCast(playerId)) return false;
+        _turnBudget = TurnSecondsLeft;
+        IsWriting = true;
+        _clock.Restart();
+        return true;
+    }
+
+    public void FinishChallenge(bool spent)
+    {
+        HasCast = spent;
+        IsWriting = false;
+        _clock.Restart();
+    }
 
     public void RecordMove() => HasMoved = true;
-    public void RecordCast() => HasCast = true;
 
     public bool TryEndTurn(int playerId)
     {
-        if (ActivePlayerId != playerId) return false;
+        if (!CanAct(playerId)) return false;
         Advance();
         return true;
     }
 
-    public bool SkipUnavailablePlayer() =>
-        ActivePlayerId is int id && !_canPlay(id) && TryEndTurn(id);
+    public bool TryExpireTurn()
+    {
+        if (ActivePlayerId == null || IsWriting || TurnSecondsLeft > 0) return false;
+        Advance();
+        return true;
+    }
+
+    public bool SkipUnavailablePlayer()
+    {
+        if (ActivePlayerId is not int id || _canPlay(id)) return false;
+        Advance();
+        return true;
+    }
 
     private void Advance()
     {
+        IsWriting = false;
+        _clock.Reset();
+        _turnBudget = 0;
         HasMoved = false;
         HasCast = false;
 
@@ -56,6 +100,8 @@ internal sealed class TurnManager
 
             if (newRound) Round++;
             _index = next;
+            _turnBudget = _timePerTurn;
+            _clock.Start();
             return;
         }
 
