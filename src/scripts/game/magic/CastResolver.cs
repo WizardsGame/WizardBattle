@@ -61,7 +61,7 @@ internal sealed class CastResolver(SessionLesson lesson, SpellRegistry registry)
             registry.Get(spellId) is not { } spell)
             return CastResult.ConfigurationError();
 
-        if (!spell.GetTargets(context).ContainsKey(request.TargetCell))
+        if (!spell.CanTarget(context.Map, context.Caster.CurPosition, request.TargetCell, context.TargetWizard != null))
             return CastResult.Rejected(spellId);
 
         if (string.Equals(request.SubmittedSentence, reference, StringComparison.Ordinal))

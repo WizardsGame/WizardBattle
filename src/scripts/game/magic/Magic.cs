@@ -28,39 +28,36 @@ public abstract partial class Magic : Resource
     public abstract bool Cast(CastContext ctx);
 
     protected virtual bool CanTargetSelf => false;
-    protected virtual bool AllowsOccupant(WizardState occupant) => true;
+    protected virtual bool AllowsOccupancy(bool occupied) => true;
 
-    // Учитываем дальность, видимость и требования конкретного эффекта к цели.
-    public virtual Dictionary<Vector2I, int> GetTargets(CastContext ctx)
+    // Один набор правил для подсветки по снимку и проверки цели на хосте.
+    public virtual bool CanTarget(MapData map, Vector2I origin, Vector2I cell, bool occupied)
     {
-        var result = new Dictionary<Vector2I, int>();
-        if (ctx?.Caster == null || ctx.Map == null) return result;
+        if (!map.IsWithinBoundary(cell) || !map.Cells[cell.X, cell.Y].IsWalkable)
+            return false;
 
-        var origin = ctx.Caster.CurPosition;
+        int distance = Math.Abs(cell.X - origin.X) + Math.Abs(cell.Y - origin.Y);
+        return distance <= Range && (distance != 0 || CanTargetSelf) &&
+            AllowsOccupancy(occupied) && (IgnoresLineOfSight || HasLineOfSight(map, origin, cell));
+    }
 
+    public HashSet<Vector2I> GetTargets(MapData map, Vector2I origin, IReadOnlySet<Vector2I> occupied)
+    {
+        var result = new HashSet<Vector2I>();
         for (int dy = -Range; dy <= Range; dy++)
         {
             for (int dx = -Range; dx <= Range; dx++)
             {
-                int dist = Math.Abs(dx) + Math.Abs(dy);
-                if (dist > Range || (dist == 0 && !CanTargetSelf)) continue;
-
-                var pos = origin + new Vector2I(dx, dy);
-                if (!ctx.InBounds(pos)) continue;
-
-                var cell = ctx.Map.Cells[pos.X, pos.Y];
-                if (!cell.IsWalkable || !AllowsOccupant(ctx.FindWizardAt(pos))) continue;
-
-                if (!IgnoresLineOfSight && !HasLineOfSight(ctx, origin, pos)) continue;
-                result[pos] = dist;
+                var cell = origin + new Vector2I(dx, dy);
+                if (CanTarget(map, origin, cell, occupied.Contains(cell)))
+                    result.Add(cell);
             }
         }
         return result;
     }
 
-    protected static bool HasLineOfSight(CastContext ctx, Vector2I from, Vector2I to)
+    protected static bool HasLineOfSight(MapData map, Vector2I from, Vector2I to)
     {
-        if (ctx?.Map == null) return false;
         if (from == to) return true;
 
         // Алгоритм Брезенхэма по клеткам.
@@ -86,9 +83,9 @@ public abstract partial class Magic : Resource
             if (x == x1 && y == y1) return true;
 
             // Проверяем промежуточную клетку (не старт и не цель).
-            if (!ctx.InBounds(new Vector2I(x, y))) return false;
+            if (!map.IsWithinBoundary(new Vector2I(x, y))) return false;
 
-            var cell = ctx.CellAt(new Vector2I(x, y));
+            var cell = map.Cells[x, y];
 
             // Ямы (VoidCell) — не препятствие для огня, но стены — да.
             if (cell is WallCell) return false;

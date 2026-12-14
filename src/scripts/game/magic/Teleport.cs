@@ -8,7 +8,7 @@ public partial class Teleport : Magic
 {
     // Значения зададаются в файле ресурса.
 
-    protected override bool AllowsOccupant(WizardState occupant) => occupant == null;
+    protected override bool AllowsOccupancy(bool occupied) => !occupied;
 
     public override bool Cast(CastContext ctx)
     {

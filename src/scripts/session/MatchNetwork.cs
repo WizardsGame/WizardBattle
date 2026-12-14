@@ -23,6 +23,8 @@ public partial class MatchNetwork : Node
     public event Action<MatchSnapshot> SnapshotReceived;
     public event Action<int, Vector2I> MoveRequested;
     public event Action<bool> MoveResolved;
+    public event Action<int, CastRequest> CastRequested;
+    public event Action<CastOutcome> CastResolved;
     public event Action<InventoryWordData[]> InventoryReceived;
 
     public override void _Ready()
@@ -177,6 +179,33 @@ public partial class MatchNetwork : Node
     {
         if (!_session.IsHost && AreScenesReady)
             MoveResolved?.Invoke(accepted);
+    }
+
+    public Error RequestCast(CastRequest request)
+    {
+        if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
+        return RpcId(HostId, MethodName.ReceiveCast, request.ChallengeId, request.SubmittedSentence, request.TargetCell);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveCast(string challengeId, string sentence, Vector2I target)
+    {
+        int playerId = Multiplayer.GetRemoteSenderId();
+        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
+        CastRequested?.Invoke(playerId, new CastRequest(challengeId, sentence, target));
+    }
+
+    public void SendCastResult(int playerId, CastOutcome outcome)
+    {
+        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
+        RpcId(playerId, MethodName.ReceiveCastResult, (int)outcome);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveCastResult(int outcome)
+    {
+        if (!_session.IsHost && AreScenesReady)
+            CastResolved?.Invoke((CastOutcome)outcome);
     }
 
     // Варианты заданий видит только владелец слова.

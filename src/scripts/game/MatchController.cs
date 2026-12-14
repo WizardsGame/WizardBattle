@@ -134,13 +134,6 @@ internal sealed class MatchController
         FindWizardAt = FindWizardAt
     };
 
-    public Dictionary<Vector2I, int> GetSpellTargets(int playerId, string spellId)
-    {
-        var caster = _wizards[playerId];
-        if (caster.Health == 0 || _registry?.Get(spellId) is not { } spell) return [];
-        return spell.GetTargets(BuildContext(caster, caster.CurPosition));
-    }
-
     public CastResult SubmitCast(int playerId, CastRequest request)
     {
         if (!_resolvers.TryGetValue(playerId, out var resolver) || _wizards[playerId].Health == 0 ||

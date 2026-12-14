@@ -8,7 +8,7 @@ public partial class InventoryWord : VBoxContainer
     public event Action<string, SpellOption> OptionSelected;
     public event Action Collapsed;
 
-    public void Setup(InventoryWordData data, SpellRegistry registry, ButtonGroup words, ButtonGroup spells, bool canCast)
+    public void Setup(InventoryWordData data, SpellRegistry registry, ButtonGroup words, ButtonGroup spells)
     {
         var header = GetNode<Button>("%WordButton");
         var options = GetNode<VBoxContainer>("%Options");
@@ -27,7 +27,6 @@ public partial class InventoryWord : VBoxContainer
             var button = new Button
             {
                 Text = $"{options.GetChildCount() + 1}. {registry.Get(option.SpellId).SpellName}",
-                Disabled = !canCast,
                 ToggleMode = true,
                 ButtonGroup = spells,
                 Alignment = HorizontalAlignment.Left,

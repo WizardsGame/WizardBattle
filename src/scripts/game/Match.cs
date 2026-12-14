@@ -50,14 +50,14 @@ public partial class Match : Node2D
     private WizardSnapshot _localWizard;
     private MovementRange _movement;
     private MatchSnapshot _snapshot;
-    private bool _movePending;
+    private bool _actionPending;
     private SubViewportContainer _worldViewportContainer;
     private ArenaCamera _arenaCamera;
     private MatchLeftPanel _leftPanel;
     private ModalLayer _castModal;
     private string _pendingWord;
     private SpellOption _pendingOption;
-    private Dictionary<Vector2I, int> _spellTargets;
+    private HashSet<Vector2I> _spellTargets;
     private Vector2I? _pendingTargetCell;
     private int _castDurationSeconds;
     private InventoryWordData[] _displayedWords = [];
@@ -97,6 +97,8 @@ public partial class Match : Node2D
         _network.SnapshotReceived += ApplySnapshot;
         _network.MoveRequested += OnMoveRequested;
         _network.MoveResolved += OnMoveResolved;
+        _network.CastRequested += OnCastRequested;
+        _network.CastResolved += OnCastResolved;
         _network.InventoryReceived += RenderInventory;
         _network.SceneReady();
     }
@@ -107,6 +109,8 @@ public partial class Match : Node2D
         _network.SnapshotReceived -= ApplySnapshot;
         _network.MoveRequested -= OnMoveRequested;
         _network.MoveResolved -= OnMoveResolved;
+        _network.CastRequested -= OnCastRequested;
+        _network.CastResolved -= OnCastResolved;
         _network.InventoryReceived -= RenderInventory;
     }
 
@@ -187,7 +191,7 @@ public partial class Match : Node2D
 
         if (_inputMode == InputMode.CastingSpell)
         {
-            World.HoverSpellTarget(isWithinMap && _spellTargets.ContainsKey(hoveredCell) ? hoveredCell : null);
+            World.HoverSpellTarget(isWithinMap && _spellTargets.Contains(hoveredCell) ? hoveredCell : null);
             return;
         }
 
@@ -202,7 +206,7 @@ public partial class Match : Node2D
 
     private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
     {
-        if (_movePending || _spectating || CurrentMap == null || _castModal?.Visible == true)
+        if (_actionPending || _spectating || CurrentMap == null || _castModal?.Visible == true)
             return;
 
         GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
@@ -246,7 +250,7 @@ public partial class Match : Node2D
                 break;
 
             case InputMode.CastingSpell:
-                if (!_spellTargets.ContainsKey(clickedCell))
+                if (!_spellTargets.Contains(clickedCell))
                 {
                     _leftPanel.SetCastStatus("Выберите подсвеченную клетку.");
                     break;
@@ -273,8 +277,8 @@ public partial class Match : Node2D
             return;
         }
 
-        _movePending = true;
-        _leftPanel.SetMovementEnabled(false);
+        _actionPending = true;
+        _leftPanel.SetActionsEnabled(false);
     }
 
     private void OnMoveRequested(int playerId, Vector2I target)
@@ -292,15 +296,15 @@ public partial class Match : Node2D
 
     private void OnMoveResolved(bool accepted)
     {
-        _movePending = false;
-        _leftPanel.SetMovementEnabled(_localWizard.Health > 0);
+        _actionPending = false;
+        _leftPanel.SetActionsEnabled(_localWizard.Health > 0);
         if (!accepted)
             _leftPanel.SetCastStatus("Перемещение невозможно. Выберите другую клетку.");
     }
 
     private void OnMovementRequested()
     {
-        if (_movePending || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
+        if (_actionPending || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
         _leftPanel.SetCastStatus(string.Empty);
         ChangeInputMode(InputMode.SelectingDestination);
         PreviewMovement();
@@ -315,20 +319,29 @@ public partial class Match : Node2D
 
     private void OnOptionSelected(string word, SpellOption option)
     {
-        if (_controller == null || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
+        if (_actionPending || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
 
         ChangeInputMode(InputMode.SpellPreview);
         _pendingWord = word;
         _pendingOption = option;
-        _spellTargets = _controller.GetSpellTargets(_localPlayerId, option.SpellId);
-        World.ShowSpellTargets(_spellTargets.Keys);
-        _leftPanel.SetSpellEnabled(_spellTargets.Count > 0);
-        _leftPanel.SetCastStatus(_spellTargets.Count == 0 ? "Нет доступных целей." : string.Empty);
+        PreviewSpell();
+    }
+
+    private void PreviewSpell()
+    {
+        var occupied = _snapshot.Wizards.Select(wizard => wizard.CurPosition).ToHashSet();
+        var spell = Registry.Get(_pendingOption.SpellId);
+        _spellTargets = spell.GetTargets(CurrentMap, _localWizard.CurPosition, occupied);
+        World.ShowSpellTargets(_spellTargets);
+        bool selecting = _inputMode == InputMode.CastingSpell;
+        _leftPanel.SetSpellEnabled(!selecting && _spellTargets.Count > 0);
+        _leftPanel.SetCastStatus(_spellTargets.Count == 0 ? "Нет доступных целей." :
+            selecting ? "Выберите клетку для заклинания." : string.Empty);
     }
 
     private void OnSpellRequested()
     {
-        if (_inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
+        if (_actionPending || _localWizard.Health == 0 || _inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
 
         ChangeInputMode(InputMode.CastingSpell);
         _leftPanel.SetSpellEnabled(false);
@@ -394,8 +407,15 @@ public partial class Match : Node2D
             _localWizard = snapshot.Wizards.Single(w => w.PlayerId == _localPlayerId);
             _arenaCamera.GlobalPosition = _wizardViews[_localPlayerId].GlobalPosition;
             RenderPlayerHud();
-            if (_inputMode == InputMode.SelectingDestination)
-                PreviewMovement();
+            if (!_castModal.Visible)
+            {
+                if (_localWizard.Health == 0)
+                    ChangeInputMode(InputMode.Default);
+                else if (_inputMode == InputMode.SelectingDestination)
+                    PreviewMovement();
+                else if (_inputMode is InputMode.SpellPreview or InputMode.CastingSpell)
+                    PreviewSpell();
+            }
         }
 
         var words = snapshot.Pickups.ToDictionary(item => item.Cell, item => item.Word);
@@ -419,7 +439,7 @@ public partial class Match : Node2D
     private void RenderPlayerHud()
     {
         _leftPanel.SetHealth(_localWizard.Health, _localWizard.MaxHealth);
-        _leftPanel.SetMovementEnabled(!_movePending && _localWizard.Health > 0);
+        _leftPanel.SetActionsEnabled(!_actionPending && _localWizard.Health > 0);
         if (_controller != null)
             RenderInventory(_controller.InventoryFor(_localPlayerId).ToArray());
     }
@@ -428,7 +448,7 @@ public partial class Match : Node2D
     {
         if (!_displayedWords.SequenceEqual(inventory))
         {
-            _leftPanel.SetWords(inventory, Registry, canCast: _controller != null);
+            _leftPanel.SetWords(inventory, Registry);
             _displayedWords = inventory;
         }
     }
@@ -439,10 +459,48 @@ public partial class Match : Node2D
             _pendingOption?.ChallengeId != challengeId)
             return;
 
-        var result = _controller.SubmitCast(_localPlayerId, new CastRequest(challengeId, sentence, target));
         ChangeInputMode(InputMode.Default);
-        PublishState();
-        _leftPanel.SetCastStatus(result.Outcome switch
+        var request = new CastRequest(challengeId, sentence, target);
+        if (_controller != null)
+        {
+            OnCastRequested(_localPlayerId, request);
+            return;
+        }
+
+        if (_network.RequestCast(request) != Error.Ok)
+        {
+            _leftPanel.SetCastStatus("Не удалось отправить ответ хосту.");
+            return;
+        }
+
+        _actionPending = true;
+        _leftPanel.SetActionsEnabled(false);
+        _leftPanel.SetCastStatus("Проверяем ответ…");
+    }
+
+    private void OnCastRequested(int playerId, CastRequest request)
+    {
+        if (_controller == null) return;
+
+        var result = _controller.SubmitCast(playerId, request);
+        if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
+        {
+            PublishState();
+            if (_spectating)
+                _network.SendInventory(playerId, _controller.InventoryFor(playerId));
+        }
+
+        if (_spectating)
+            _network.SendCastResult(playerId, result.Outcome);
+        else
+            OnCastResolved(result.Outcome);
+    }
+
+    private void OnCastResolved(CastOutcome outcome)
+    {
+        _actionPending = false;
+        _leftPanel.SetActionsEnabled(_localWizard.Health > 0);
+        _leftPanel.SetCastStatus(outcome switch
         {
             CastOutcome.Applied => "Заклинание применено.",
             CastOutcome.Miscast => "Ответ неверный. Сработало наказание.",

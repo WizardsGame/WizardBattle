@@ -28,7 +28,7 @@ public partial class Fireball : Magic
 
                 // Видимость от центра взрыва, а не от кастера.
                 if (!IgnoresLineOfSight &&
-                !HasLineOfSight(ctx, ctx.TargetCell, pos))
+                    !HasLineOfSight(ctx.Map, ctx.TargetCell, pos))
                     continue;
 
                 var target = ctx.FindWizardAt(pos);
