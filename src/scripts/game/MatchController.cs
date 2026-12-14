@@ -22,12 +22,14 @@ internal sealed class MatchController
     private readonly Dictionary<Vector2I, string> _pickups = new();
 
     public MapData Map { get; }
+    public TurnManager Turns { get; }
     public IReadOnlyDictionary<int, WizardState> Wizards => _wizards;
     public IReadOnlyDictionary<Vector2I, string> Pickups => _pickups;
 
     public MatchSnapshot CreateSnapshot() => new(
         Map.Id,
         _settings,
+        new TurnSnapshot(Turns.Round, Turns.ActivePlayerId),
         _wizards.Select(pair =>
         {
             var wizard = pair.Value;
@@ -72,6 +74,10 @@ internal sealed class MatchController
             if (lesson != null && registry != null)
                 _resolvers.Add(id, new CastResolver(lesson, registry));
         }
+
+        // В сетевом матче players - актуальный список игроков GameSession.
+        Turns = new TurnManager(_wizards.Keys, settings.MaxRound,
+            id => players.ContainsKey(id) && _wizards[id].Health > 0);
 
         if (lesson != null && registry != null)
             SpawnPickups(lesson, cells.Except(starts).ToArray());
@@ -172,6 +178,7 @@ internal sealed class MatchController
 
         var caster = _wizards[playerId];
         var result = resolver.Submit(request, BuildContext(caster, request.TargetCell));
+        Turns.SkipUnavailablePlayer();
         if (result.Outcome == CastOutcome.Applied)
             TryCollect(playerId, caster.CurPosition);
 

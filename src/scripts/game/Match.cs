@@ -108,6 +108,7 @@ public partial class Match : Node2D
 
     public override void _ExitTree()
     {
+        _session.PlayersChanged -= OnPlayersChanged;
         _network.AllScenesReady -= StartArena;
         _network.SnapshotReceived -= ApplySnapshot;
         _network.MoveRequested -= OnMoveRequested;
@@ -135,12 +136,25 @@ public partial class Match : Node2D
                 : _session.Players;
             _controller = new MatchController(MatchController.LoadArena(ArenaPaths, ArenaIndex),
                 players, _session.MatchSettings ?? _session.Settings, Registry, _session.Lesson);
+            if (!_isOffline) _session.PlayersChanged += OnPlayersChanged;
             PublishState();
         }
         catch (Exception exception)
         {
             ShowLoadError(exception);
         }
+    }
+
+    private void OnPlayersChanged()
+    {
+        // Игрок мог отключиться прямо во время рассылки снимка.
+        Callable.From(RefreshTurn).CallDeferred();
+    }
+
+    private void RefreshTurn()
+    {
+        if (IsInsideTree() && _network.AreScenesReady && _controller.Turns.SkipUnavailablePlayer())
+            PublishState();
     }
 
     private void PublishState()
@@ -392,6 +406,8 @@ public partial class Match : Node2D
         bool firstSnapshot = _snapshot == null;
         _snapshot = snapshot;
         _localWizard = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
+        var active = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == snapshot.Turn.ActivePlayerId);
+        _leftPanel.SetTurn(snapshot.Turn.Round, snapshot.Settings.MaxRound, active, _localPlayerId);
 
         foreach (var id in _wizardViews.Keys.Except(snapshot.Wizards.Select(w => w.PlayerId)).ToArray())
         {

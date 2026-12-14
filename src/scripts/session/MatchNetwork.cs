@@ -181,7 +181,8 @@ public partial class MatchNetwork : Node
         try
         {
             var snapshot = JsonSerializer.Deserialize<MatchSnapshot>(json);
-            if (snapshot?.Settings == null || snapshot.Wizards == null || snapshot.Pickups == null)
+            if (snapshot?.Settings == null || snapshot.Turn == null ||
+                snapshot.Wizards == null || snapshot.Pickups == null)
                 throw new JsonException("Неполное состояние матча.");
 
             SnapshotReceived?.Invoke(snapshot);

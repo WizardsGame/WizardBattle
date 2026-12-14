@@ -10,6 +10,7 @@ public partial class MatchLeftPanel : PanelContainer
     private VBoxContainer _inventoryList;
     private ProgressBar _healthBar;
     private Label _healthText;
+    private Label _turnStatus;
     private Label _castStatus;
     private Button _spellButton;
     private readonly ButtonGroup _spells = new();
@@ -24,6 +25,7 @@ public partial class MatchLeftPanel : PanelContainer
         _inventoryList = GetNode<VBoxContainer>("%InventoryList");
         _healthBar = GetNode<ProgressBar>("%HealthBar");
         _healthText = GetNode<Label>("%HealthText");
+        _turnStatus = GetNode<Label>("%TurnStatus");
         _castStatus = GetNode<Label>("%CastStatus");
         _spellButton = GetNode<Button>("%SpellButton");
         _spellButton.Disabled = true;
@@ -45,6 +47,13 @@ public partial class MatchLeftPanel : PanelContainer
         if (_spells.GetPressedButton() is { } selected)
             selected.ButtonPressed = false;
         SetSpellEnabled(false);
+    }
+
+    public void SetTurn(int round, int maxRound, WizardSnapshot active, int localPlayerId)
+    {
+        string status = active == null ? "Ходы завершены" :
+            active.PlayerId == localPlayerId ? "Ваш ход" : $"Ходит {active.Name}";
+        _turnStatus.Text = $"Раунд {round} / {maxRound}\n{status}";
     }
 
     public void SetHealth(double current, double maximum)
