@@ -19,7 +19,9 @@ public partial class Match : Node2D
 {
     // При запуске без гостей оставляем локальный режим для тестирования.
     private int _localPlayerId = 1;
-    private bool _spectating;
+    private GameSession _session;
+    private bool _isOffline;
+    private bool IsSpectator => _localWizard == null;
 
     [Export]
     public MapView World { get; set; }
@@ -65,6 +67,7 @@ public partial class Match : Node2D
 
     public override void _Ready()
     {
+        _session = GetNode<GameSession>("/root/GameSession");
         _network = GetNode<MatchNetwork>("/root/MatchNetwork");
         _worldViewportContainer = GetNode<SubViewportContainer>("%WorldViewportContainer");
         _arenaCamera = GetNode<ArenaCamera>("%ArenaCamera");
@@ -116,23 +119,22 @@ public partial class Match : Node2D
 
     private void StartArena()
     {
-        var session = GetNode<GameSession>("/root/GameSession");
-        if (!session.IsHost)
-        {
-            _localPlayerId = Multiplayer.GetUniqueId();
-            Registry.Build();
-            GetNode<Label>("%LoadingStatus").Text = "Ожидаем карту от хоста…";
-            return;
-        }
-
         try
         {
-            _spectating = session.Players.Count > 0;
-            var players = _spectating
-                ? session.Players
-                : new Dictionary<int, string> { [_localPlayerId] = "Игрок" };
+            if (!_session.IsHost)
+            {
+                _localPlayerId = Multiplayer.GetUniqueId();
+                Registry.Build();
+                GetNode<Label>("%LoadingStatus").Text = "Ожидаем карту от хоста…";
+                return;
+            }
+
+            _isOffline = _session.Players.Count == 0;
+            var players = _isOffline
+                ? new Dictionary<int, string> { [_localPlayerId] = "Игрок" }
+                : _session.Players;
             _controller = new MatchController(MatchController.LoadArena(ArenaPaths, ArenaIndex),
-                players, session.MatchSettings ?? session.Settings, Registry, session.Lesson);
+                players, _session.MatchSettings ?? _session.Settings, Registry, _session.Lesson);
             PublishState();
         }
         catch (Exception exception)
@@ -145,7 +147,7 @@ public partial class Match : Node2D
     {
         var snapshot = _controller.CreateSnapshot();
         ApplySnapshot(snapshot);
-        if (_spectating) _network.SendSnapshot(snapshot);
+        if (!_isOffline) _network.SendSnapshot(snapshot);
     }
 
     private void ApplySnapshot(MatchSnapshot snapshot)
@@ -160,11 +162,9 @@ public partial class Match : Node2D
                     .FirstOrDefault(map => map.Id == snapshot.ArenaId)
                     ?? throw new InvalidOperationException($"Нет арены {snapshot.ArenaId}.");
 
-                GetNode<GameSession>("/root/GameSession").ApplyMatchSettings(snapshot.Settings);
+                _session.ApplyMatchSettings(snapshot.Settings);
                 _castDurationSeconds = snapshot.Settings.TimeToWrite;
                 World.Render(CurrentMap);
-                if (_spectating)
-                    _arenaCamera.ShowOverview(World.Ground, new Vector2I(CurrentMap.Width, CurrentMap.Height));
             }
 
             RenderState(snapshot);
@@ -183,6 +183,7 @@ public partial class Match : Node2D
         GetNode<Control>("%MatchLoading").Show();
         GetNode<Label>("%LoadingStatus").Text = "Не удалось загрузить арену.";
         GD.PushError($"Не удалось запустить арену: {exception}");
+        _network.FailMatch();
     }
 
     private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
@@ -206,7 +207,7 @@ public partial class Match : Node2D
 
     private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
     {
-        if (_actionPending || _spectating || CurrentMap == null || _castModal?.Visible == true)
+        if (_actionPending || IsSpectator || CurrentMap == null || _castModal?.Visible == true)
             return;
 
         GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
@@ -229,7 +230,7 @@ public partial class Match : Node2D
             button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             _arenaCamera.ZoomBy(button.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f);
 
-        if (_spectating && @event is InputEventMouseMotion motion &&
+        if (IsSpectator && @event is InputEventMouseMotion motion &&
             motion.ButtonMask.HasFlag(MouseButtonMask.Middle))
             _arenaCamera.Pan(motion.Relative);
     }
@@ -265,7 +266,7 @@ public partial class Match : Node2D
 
     private void RequestMove(Vector2I target)
     {
-        if (_controller != null)
+        if (_isOffline)
         {
             OnMoveRequested(_localPlayerId, target);
             return;
@@ -283,11 +284,11 @@ public partial class Match : Node2D
 
     private void OnMoveRequested(int playerId, Vector2I target)
     {
-        if (_controller == null) return;
+        if (!_session.IsHost || _controller == null) return;
 
         bool accepted = _controller.TryMove(playerId, target, out bool collected);
         if (accepted) PublishState();
-        if (!_spectating) return;
+        if (_isOffline) return;
 
         if (collected)
             _network.SendInventory(playerId, _controller.InventoryFor(playerId));
@@ -297,6 +298,7 @@ public partial class Match : Node2D
     private void OnMoveResolved(bool accepted)
     {
         _actionPending = false;
+        if (IsSpectator) return;
         _leftPanel.SetActionsEnabled(_localWizard.Health > 0);
         if (!accepted)
             _leftPanel.SetCastStatus("Перемещение невозможно. Выберите другую клетку.");
@@ -304,7 +306,7 @@ public partial class Match : Node2D
 
     private void OnMovementRequested()
     {
-        if (_actionPending || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
+        if (_actionPending || IsSpectator || _castModal.Visible || _localWizard.Health == 0) return;
         _leftPanel.SetCastStatus(string.Empty);
         ChangeInputMode(InputMode.SelectingDestination);
         PreviewMovement();
@@ -319,7 +321,7 @@ public partial class Match : Node2D
 
     private void OnOptionSelected(string word, SpellOption option)
     {
-        if (_actionPending || _spectating || _castModal.Visible || _localWizard.Health == 0) return;
+        if (_actionPending || IsSpectator || _castModal.Visible || _localWizard.Health == 0) return;
 
         ChangeInputMode(InputMode.SpellPreview);
         _pendingWord = word;
@@ -341,7 +343,7 @@ public partial class Match : Node2D
 
     private void OnSpellRequested()
     {
-        if (_actionPending || _localWizard.Health == 0 || _inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
+        if (_actionPending || IsSpectator || _localWizard.Health == 0 || _inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
 
         ChangeInputMode(InputMode.CastingSpell);
         _leftPanel.SetSpellEnabled(false);
@@ -386,7 +388,17 @@ public partial class Match : Node2D
 
     private void RenderState(MatchSnapshot snapshot)
     {
+        bool wasSpectator = IsSpectator;
+        bool firstSnapshot = _snapshot == null;
         _snapshot = snapshot;
+        _localWizard = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
+
+        foreach (var id in _wizardViews.Keys.Except(snapshot.Wizards.Select(w => w.PlayerId)).ToArray())
+        {
+            _wizardViews[id].QueueFree();
+            _wizardViews.Remove(id);
+        }
+
         var wizards = World.GetNode<Node2D>("Wizards");
         foreach (var wizard in snapshot.Wizards)
         {
@@ -397,15 +409,25 @@ public partial class Match : Node2D
                 wizards.AddChild(view);
                 _wizardViews.Add(wizard.PlayerId, view);
             }
-            view.Render(wizard, World.Ground, _spectating || _controller == null);
+            view.Render(wizard, World.Ground, !_isOffline);
         }
 
-        if (_spectating)
+        if (IsSpectator)
+        {
+            if (firstSnapshot || !wasSpectator)
+            {
+                ChangeInputMode(InputMode.Default);
+                _actionPending = false;
+                _displayedWords = [];
+                _arenaCamera.ShowOverview(World.Ground, new Vector2I(CurrentMap.Width, CurrentMap.Height));
+            }
             _leftPanel.ShowPlayers(snapshot.Wizards);
+        }
         else
         {
-            _localWizard = snapshot.Wizards.Single(w => w.PlayerId == _localPlayerId);
-            _arenaCamera.GlobalPosition = _wizardViews[_localPlayerId].GlobalPosition;
+            if (!firstSnapshot && wasSpectator)
+                _leftPanel.ShowPlayerControls();
+            _arenaCamera.FocusPlayer(_wizardViews[_localPlayerId].GlobalPosition);
             RenderPlayerHud();
             if (!_castModal.Visible)
             {
@@ -440,13 +462,13 @@ public partial class Match : Node2D
     {
         _leftPanel.SetHealth(_localWizard.Health, _localWizard.MaxHealth);
         _leftPanel.SetActionsEnabled(!_actionPending && _localWizard.Health > 0);
-        if (_controller != null)
+        if (_isOffline)
             RenderInventory(_controller.InventoryFor(_localPlayerId).ToArray());
     }
 
     private void RenderInventory(InventoryWordData[] inventory)
     {
-        if (!_displayedWords.SequenceEqual(inventory))
+        if (!IsSpectator && !_displayedWords.SequenceEqual(inventory))
         {
             _leftPanel.SetWords(inventory, Registry);
             _displayedWords = inventory;
@@ -461,7 +483,7 @@ public partial class Match : Node2D
 
         ChangeInputMode(InputMode.Default);
         var request = new CastRequest(challengeId, sentence, target);
-        if (_controller != null)
+        if (_isOffline)
         {
             OnCastRequested(_localPlayerId, request);
             return;
@@ -480,17 +502,17 @@ public partial class Match : Node2D
 
     private void OnCastRequested(int playerId, CastRequest request)
     {
-        if (_controller == null) return;
+        if (!_session.IsHost || _controller == null) return;
 
         var result = _controller.SubmitCast(playerId, request);
         if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
         {
             PublishState();
-            if (_spectating)
+            if (!_isOffline)
                 _network.SendInventory(playerId, _controller.InventoryFor(playerId));
         }
 
-        if (_spectating)
+        if (!_isOffline)
             _network.SendCastResult(playerId, result.Outcome);
         else
             OnCastResolved(result.Outcome);
@@ -499,6 +521,7 @@ public partial class Match : Node2D
     private void OnCastResolved(CastOutcome outcome)
     {
         _actionPending = false;
+        if (IsSpectator) return;
         _leftPanel.SetActionsEnabled(_localWizard.Health > 0);
         _leftPanel.SetCastStatus(outcome switch
         {

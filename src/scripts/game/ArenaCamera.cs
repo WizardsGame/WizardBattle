@@ -12,6 +12,13 @@ public partial class ArenaCamera : Camera2D
 
     public override void _ExitTree() => GetViewport().SizeChanged -= FitMap;
 
+    public void FocusPlayer(Vector2 position)
+    {
+        if (_overview) Zoom = Vector2.One * 2;
+        _overview = false;
+        GlobalPosition = position;
+    }
+
     public void ShowOverview(TileMapLayer ground, Vector2I dimensions)
     {
         _mapSize = dimensions * ground.TileSet.TileSize;

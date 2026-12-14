@@ -173,14 +173,6 @@ mouse_default_cursor_shape = 8
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=269317906]
-
-[node name="TurnManager" type="Node" parent="." unique_id=475044912]
-
-[node name="SpellSystem" type="Node" parent="." unique_id=1857105711]
-
-[node name="MatchState" type="Node" parent="." unique_id=1913172908]
-
 [node name="MatchLoading" type="CenterContainer" parent="HUD"]
 unique_name_in_owner = true
 visible = false

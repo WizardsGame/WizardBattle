@@ -36,11 +36,25 @@ public partial class LobbyNetwork : Node
         Multiplayer.ConnectedToServer += OnConnectedToServer;
         Multiplayer.ConnectionFailed += () => FailJoin("Не удалось связаться с хостом.");
         Multiplayer.ServerDisconnected += OnServerDisconnected;
-        Multiplayer.PeerDisconnected += peerId =>
+        Multiplayer.PeerDisconnected += peerId => RemoveGuest((int)peerId);
+    }
+
+    private void RemoveGuest(int peerId)
+    {
+        if (_server == null || !_session.RemovePlayer(peerId)) return;
+
+        // ENet может сообщить о нескольких отключениях за один опрос.
+        Callable.From(() =>
         {
-            if (_server != null && _session.RemovePlayer((int)peerId))
-                BroadcastPlayers(CreatePlayerSnapshot());
-        };
+            if (_server != null) BroadcastPlayers(CreatePlayerSnapshot());
+        }).CallDeferred();
+    }
+
+    public void DisconnectGuest(int peerId)
+    {
+        if (_server == null || !_session.Players.ContainsKey(peerId)) return;
+        _server.DisconnectPeer(peerId);
+        RemoveGuest(peerId);
     }
 
     public Error Join(string address, int port, string playerName)

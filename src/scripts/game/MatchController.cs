@@ -13,6 +13,7 @@ internal sealed class MatchController
 {
     // TODO: заменить тестовое количество экземпляров правилами спавна слов.
     private const int PickupCopiesPerWord = 5;
+    private const int SpawnAttempts = 100;
 
     private readonly SpellRegistry _registry;
     private readonly LobbySettings _settings;
@@ -62,19 +63,48 @@ internal sealed class MatchController
         if (cells.Count < players.Count)
             throw new InvalidOperationException("На карте недостаточно мест для игроков.");
 
-        // Сохраняем стартовую клетку локального матча, если она доступна.
-        var start = new Vector2I(1, 1);
+        var starts = ChooseStarts(cells.ToArray(), players.Count, registry?.Get("fireball")?.Range ?? 0);
+        int index = 0;
         foreach (var (id, name) in players)
         {
-            var cell = cells.Contains(start) ? start : cells[0];
-            cells.Remove(cell);
+            var cell = starts[index++];
             _wizards.Add(id, new WizardState(name, cell, settings.PlayerSpeed));
             if (lesson != null && registry != null)
                 _resolvers.Add(id, new CastResolver(lesson, registry));
         }
 
         if (lesson != null && registry != null)
-            SpawnPickups(lesson, cells.ToArray());
+            SpawnPickups(lesson, cells.Except(starts).ToArray());
+    }
+
+    private static Vector2I[] ChooseStarts(Vector2I[] cells, int count, int range)
+    {
+        if (count == 0) return [];
+        if (count == 1)
+            return [cells.Contains(Vector2I.One) ? Vector2I.One : cells[0]];
+
+        // Если карта тесная, оставляем вариант с наибольшим расстоянием до ближайшего соседа.
+        int bestDistance = 0;
+        Vector2I[] best = [];
+        for (int attempt = 0; attempt < SpawnAttempts; attempt++)
+        {
+            Random.Shared.Shuffle(cells.AsSpan());
+            int nearest = int.MaxValue;
+            for (int i = 1; i < count && nearest > bestDistance; i++)
+            {
+                for (int j = 0; j < i; j++)
+                {
+                    var delta = (cells[i] - cells[j]).Abs();
+                    nearest = Math.Min(nearest, delta.X + delta.Y);
+                }
+            }
+
+            if (nearest <= bestDistance) continue;
+            best = cells[..count];
+            bestDistance = nearest;
+            if (nearest > range) break;
+        }
+        return best;
     }
 
     private void SpawnPickups(SessionLesson lesson, Vector2I[] cells)

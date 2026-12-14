@@ -66,6 +66,14 @@ public partial class MatchLeftPanel : PanelContainer
         }
     }
 
+    public void ShowPlayerControls()
+    {
+        ClearList();
+        GetNode<Control>("%HealthCenter").Show();
+        GetNode<Control>("%ActionButtons").Show();
+        SetCastStatus(string.Empty);
+    }
+
     public void ShowPlayers(IEnumerable<WizardSnapshot> players)
     {
         GetNode<Control>("%HealthCenter").Hide();

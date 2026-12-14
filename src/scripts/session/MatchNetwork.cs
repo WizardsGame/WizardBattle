@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using System.Text.Json;
 using WizardBattle.Game;
@@ -16,6 +17,10 @@ public partial class MatchNetwork : Node
     private GameSession _session;
     private LobbyNetwork _lobby;
     private readonly HashSet<int> _pending = new();
+    private readonly Timer _loadTimeout = new() { OneShot = true, WaitTime = 20 };
+    private readonly Timer _closeTimeout = new() { OneShot = true, WaitTime = 3 };
+    private string _notice;
+    private bool _closing;
     private bool _sceneReady;
     public bool IsLoading { get; private set; }
     public bool AreScenesReady { get; private set; }
@@ -31,6 +36,10 @@ public partial class MatchNetwork : Node
     {
         _session = GetNode<GameSession>("/root/GameSession");
         _lobby = GetNode<LobbyNetwork>("/root/LobbyNetwork");
+        AddChild(_loadTimeout);
+        AddChild(_closeTimeout);
+        _loadTimeout.Timeout += OnLoadTimeout;
+        _closeTimeout.Timeout += LeaveMatch;
         _session.PlayersChanged += OnPlayersChanged;
         _lobby.HostDisconnected += OnHostDisconnected;
     }
@@ -38,7 +47,7 @@ public partial class MatchNetwork : Node
     public Error StartMatch()
     {
         if (!_lobby.IsHosting || !_session.IsHost || _session.Draft == null ||
-            _session.MatchSettings != null || IsLoading || AreScenesReady)
+            _session.MatchSettings != null || _closing || IsLoading || AreScenesReady)
             return Error.Unavailable;
 
         // Смена сцены выполняется в конце кадра. При ошибке лобби остаётся открытым.
@@ -48,6 +57,7 @@ public partial class MatchNetwork : Node
         _session.StartMatch();
         IsLoading = true;
         _pending.UnionWith(_session.Players.Keys);
+        if (_pending.Count > 0) _loadTimeout.Start();
         SendToPlayers(MethodName.LoadMatch);
         return Error.Ok;
     }
@@ -55,7 +65,7 @@ public partial class MatchNetwork : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void LoadMatch()
     {
-        if (_session.IsHost || IsLoading || AreScenesReady ||
+        if (_session.IsHost || _closing || IsLoading || AreScenesReady ||
             !_session.Players.ContainsKey(Multiplayer.GetUniqueId())) return;
 
         IsLoading = true;
@@ -74,7 +84,7 @@ public partial class MatchNetwork : Node
         var error = GetTree().ChangeSceneToFile(MatchPath);
         if (error == Error.Ok) return;
         GD.PushError($"Не удалось открыть сцену матча: {error}");
-        LeaveMatch();
+        FailMatch();
     }
 
     public void SceneReady()
@@ -96,24 +106,53 @@ public partial class MatchNetwork : Node
 
     private void OnPlayersChanged()
     {
-        if (!_lobby.IsHosting || !IsLoading) return;
+        if (!_lobby.IsHosting) return;
+        if (_closing)
+        {
+            _pending.RemoveWhere(id => !_session.Players.ContainsKey(id));
+            if (_pending.Count == 0) Callable.From(LeaveMatch).CallDeferred();
+            return;
+        }
+        if (!IsLoading) return;
+        if (_session.Players.Count == 0)
+        {
+            FailMatch("Все игроки покинули комнату во время загрузки.");
+            return;
+        }
         _pending.RemoveWhere(id => !_session.Players.ContainsKey(id));
-        TryFinishLoading();
+        Callable.From(TryFinishLoading).CallDeferred();
+    }
+
+    private void OnLoadTimeout()
+    {
+        if (!_lobby.IsHosting || !IsLoading || _closing) return;
+        foreach (var id in _pending.ToArray())
+        {
+            GD.PushWarning($"Игрок {id} не подтвердил загрузку матча.");
+            _lobby.DisconnectGuest(id);
+        }
+    }
+
+    private void SendToPlayer(int id, StringName method, params Variant[] args)
+    {
+        if (!_lobby.IsHosting || !_session.Players.ContainsKey(id)) return;
+        var error = RpcId(id, method, args);
+        if (error == Error.Ok) return;
+
+        GD.PushWarning($"Не удалось отправить {method} игроку {id}: {error}.");
+        _lobby.DisconnectGuest(id);
     }
 
     private void SendToPlayers(StringName method, params Variant[] args)
     {
-        foreach (var id in _session.Players.Keys)
-        {
-            if (RpcId(id, method, args) == Error.Ok) continue;
-            GD.PushWarning($"Не удалось отправить {method} игроку {id}.");
-            Multiplayer.MultiplayerPeer.DisconnectPeer(id);
-        }
+        foreach (var id in _session.Players.Keys.ToArray())
+            SendToPlayer(id, method, args);
     }
 
     private void TryFinishLoading()
     {
-        if (!_sceneReady || _pending.Count != 0) return;
+        if (_closing || !IsLoading || !_sceneReady || _pending.Count != 0) return;
+        _loadTimeout.Stop();
 
         SendToPlayers(MethodName.FinishLoading);
         FinishLoading();
@@ -122,7 +161,7 @@ public partial class MatchNetwork : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void FinishLoading()
     {
-        if (!IsLoading || !_sceneReady) return;
+        if (_closing || !IsLoading || !_sceneReady) return;
         IsLoading = false;
         AreScenesReady = true;
         AllScenesReady?.Invoke();
@@ -170,8 +209,8 @@ public partial class MatchNetwork : Node
 
     public void SendMoveResult(int playerId, bool accepted)
     {
-        if (!_lobby.IsHosting || !AreScenesReady) return;
-        RpcId(playerId, MethodName.ReceiveMoveResult, accepted);
+        if (!AreScenesReady) return;
+        SendToPlayer(playerId, MethodName.ReceiveMoveResult, accepted);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -197,8 +236,8 @@ public partial class MatchNetwork : Node
 
     public void SendCastResult(int playerId, CastOutcome outcome)
     {
-        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
-        RpcId(playerId, MethodName.ReceiveCastResult, (int)outcome);
+        if (!AreScenesReady) return;
+        SendToPlayer(playerId, MethodName.ReceiveCastResult, (int)outcome);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -211,8 +250,8 @@ public partial class MatchNetwork : Node
     // Варианты заданий видит только владелец слова.
     public void SendInventory(int playerId, IEnumerable<InventoryWordData> inventory)
     {
-        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
-        RpcId(playerId, MethodName.ReceiveInventory, JsonSerializer.Serialize(inventory));
+        if (!AreScenesReady) return;
+        SendToPlayer(playerId, MethodName.ReceiveInventory, JsonSerializer.Serialize(inventory));
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -232,16 +271,68 @@ public partial class MatchNetwork : Node
         }
     }
 
+    public string TakeNotice()
+    {
+        var message = _notice;
+        _notice = null;
+        return message;
+    }
+
+    public void FailMatch(string message = "Не удалось загрузить арену. Матч отменён.")
+    {
+        if (_closing) return;
+        _closing = true;
+        _notice = message;
+        _loadTimeout.Stop();
+        AreScenesReady = false;
+        IsLoading = false;
+
+        if (_lobby.IsHosting && _session.Players.Count > 0)
+        {
+            // Закрываем комнату после подтверждений или по тайм-ауту.
+            _pending.Clear();
+            _pending.UnionWith(_session.Players.Keys);
+            _closeTimeout.Start();
+            SendToPlayers(MethodName.MatchFailed, message);
+        }
+        else
+            Callable.From(LeaveMatch).CallDeferred();
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void MatchFailed(string message)
+    {
+        if (_session.IsHost || (!IsLoading && !AreScenesReady)) return;
+        _notice = message;
+        _closing = true;
+        IsLoading = false;
+        AreScenesReady = false;
+        _closeTimeout.Start();
+        if (RpcId(HostId, MethodName.ConfirmFailure) != Error.Ok)
+            Callable.From(LeaveMatch).CallDeferred();
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ConfirmFailure()
+    {
+        if (!_lobby.IsHosting || !_closing) return;
+        if (_pending.Remove(Multiplayer.GetRemoteSenderId()) && _pending.Count == 0)
+            Callable.From(LeaveMatch).CallDeferred();
+    }
+
     private void OnHostDisconnected()
     {
-        if (IsLoading || AreScenesReady)
+        if (IsLoading || AreScenesReady || _closing)
             Callable.From(LeaveMatch).CallDeferred();
     }
 
     public void LeaveMatch()
     {
-        if (!IsLoading && !AreScenesReady) return;
+        if (!IsLoading && !AreScenesReady && !_closing) return;
 
+        _loadTimeout.Stop();
+        _closeTimeout.Stop();
+        _closing = false;
         IsLoading = false;
         AreScenesReady = false;
         _sceneReady = false;

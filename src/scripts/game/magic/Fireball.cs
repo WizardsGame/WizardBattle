@@ -45,6 +45,7 @@ public partial class Fireball : Magic
             GD.Print($"Fireball: урон {Damage} в область вокруг ({ctx.TargetCell.X}, {ctx.TargetCell.Y}) — целей нет.");
         }
 
-        return hitCount > 0;   // применено, только если кого-то задело
+        // Промах по допустимой клетке тоже расходует слово.
+        return true;
     }
 }
