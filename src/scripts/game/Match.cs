@@ -22,6 +22,10 @@ public partial class Match : Node2D
     private GameSession _session;
     private bool _isOffline;
     private bool IsSpectator => _localWizard == null;
+    private bool IsMyTurn => _localWizard is { Health: > 0 } && _snapshot.Turn.ActivePlayerId == _localPlayerId;
+    private bool CanAct => IsMyTurn && !_actionPending && !_castModal.Visible;
+    private bool CanMove => CanAct && !_snapshot.Turn.HasMoved;
+    private bool CanCast => CanAct && !_snapshot.Turn.HasCast;
 
     [Export]
     public MapView World { get; set; }
@@ -85,6 +89,7 @@ public partial class Match : Node2D
                 ChangeInputMode(InputMode.Default);
         };
         _leftPanel.SpellRequested += OnSpellRequested;
+        _leftPanel.EndTurnRequested += RequestEndTurn;
         _castModal.Submitted += OnAnswerSubmitted;
 
         GetNode<Button>("%LeaveMatch").Pressed += _network.LeaveMatch;
@@ -100,6 +105,8 @@ public partial class Match : Node2D
         _network.SnapshotReceived += ApplySnapshot;
         _network.MoveRequested += OnMoveRequested;
         _network.MoveResolved += OnMoveResolved;
+        _network.EndTurnRequested += OnEndTurnRequested;
+        _network.EndTurnResolved += OnEndTurnResolved;
         _network.CastRequested += OnCastRequested;
         _network.CastResolved += OnCastResolved;
         _network.InventoryReceived += RenderInventory;
@@ -113,6 +120,8 @@ public partial class Match : Node2D
         _network.SnapshotReceived -= ApplySnapshot;
         _network.MoveRequested -= OnMoveRequested;
         _network.MoveResolved -= OnMoveResolved;
+        _network.EndTurnRequested -= OnEndTurnRequested;
+        _network.EndTurnResolved -= OnEndTurnResolved;
         _network.CastRequested -= OnCastRequested;
         _network.CastResolved -= OnCastResolved;
         _network.InventoryReceived -= RenderInventory;
@@ -202,7 +211,7 @@ public partial class Match : Node2D
 
     private void OnWorldCellHovered(Vector2I hoveredCell, bool isWithinMap)
     {
-        if (_castModal?.Visible == true) return;
+        if (!CanAct) return;
 
         if (_inputMode == InputMode.CastingSpell)
         {
@@ -221,7 +230,7 @@ public partial class Match : Node2D
 
     private void OnWorldCellClicked(Vector2I clickedCell, MouseButton button)
     {
-        if (_actionPending || IsSpectator || CurrentMap == null || _castModal?.Visible == true)
+        if (!CanAct || CurrentMap == null)
             return;
 
         GD.Print($"Клик по клетке: X = {clickedCell.X}, Y = {clickedCell.Y}");
@@ -244,7 +253,7 @@ public partial class Match : Node2D
             button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             _arenaCamera.ZoomBy(button.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1f / 1.1f);
 
-        if (IsSpectator && @event is InputEventMouseMotion motion &&
+        if (!IsMyTurn && @event is InputEventMouseMotion motion &&
             motion.ButtonMask.HasFlag(MouseButtonMask.Middle))
             _arenaCamera.Pan(motion.Relative);
     }
@@ -274,8 +283,49 @@ public partial class Match : Node2D
                 World.HoverSpellTarget(clickedCell);
                 _pendingTargetCell = clickedCell;
                 _castModal.ShowModal(_pendingWord, _pendingOption, _castDurationSeconds);
+                RefreshActions();
                 break;
         }
+    }
+
+    private void RefreshActions() => _leftPanel.SetActionsEnabled(CanMove, CanCast, CanAct);
+
+    private void RequestEndTurn()
+    {
+        if (!CanAct) return;
+        ChangeInputMode(InputMode.Default);
+        if (_isOffline)
+        {
+            OnEndTurnRequested(_localPlayerId, _snapshot.Turn.Round);
+            return;
+        }
+
+        if (_network.RequestEndTurn(_snapshot.Turn.Round) != Error.Ok)
+        {
+            _leftPanel.SetCastStatus("Не удалось отправить запрос на завершение хода.");
+            return;
+        }
+
+        _actionPending = true;
+        RefreshActions();
+    }
+
+    private void OnEndTurnRequested(int playerId, int round)
+    {
+        if (!_session.IsHost || _controller == null) return;
+
+        var turns = _controller.Turns;
+        bool accepted = turns.Round == round && turns.TryEndTurn(playerId);
+        if (accepted) PublishState();
+        if (!_isOffline) _network.SendEndTurnResult(playerId, accepted);
+    }
+
+    private void OnEndTurnResolved(bool accepted)
+    {
+        _actionPending = false;
+        if (IsSpectator) return;
+        RefreshActions();
+        if (!accepted) _leftPanel.SetCastStatus("Этот ход уже завершён.");
     }
 
     private void RequestMove(Vector2I target)
@@ -293,7 +343,7 @@ public partial class Match : Node2D
         }
 
         _actionPending = true;
-        _leftPanel.SetActionsEnabled(false);
+        RefreshActions();
     }
 
     private void OnMoveRequested(int playerId, Vector2I target)
@@ -313,14 +363,14 @@ public partial class Match : Node2D
     {
         _actionPending = false;
         if (IsSpectator) return;
-        _leftPanel.SetActionsEnabled(_localWizard.Health > 0);
+        RefreshActions();
         if (!accepted)
             _leftPanel.SetCastStatus("Перемещение невозможно. Выберите другую клетку.");
     }
 
     private void OnMovementRequested()
     {
-        if (_actionPending || IsSpectator || _castModal.Visible || _localWizard.Health == 0) return;
+        if (!CanMove) return;
         _leftPanel.SetCastStatus(string.Empty);
         ChangeInputMode(InputMode.SelectingDestination);
         PreviewMovement();
@@ -335,7 +385,7 @@ public partial class Match : Node2D
 
     private void OnOptionSelected(string word, SpellOption option)
     {
-        if (_actionPending || IsSpectator || _castModal.Visible || _localWizard.Health == 0) return;
+        if (!CanCast) return;
 
         ChangeInputMode(InputMode.SpellPreview);
         _pendingWord = word;
@@ -357,7 +407,7 @@ public partial class Match : Node2D
 
     private void OnSpellRequested()
     {
-        if (_actionPending || IsSpectator || _localWizard.Health == 0 || _inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
+        if (!CanCast || _inputMode != InputMode.SpellPreview || _spellTargets.Count == 0) return;
 
         ChangeInputMode(InputMode.CastingSpell);
         _leftPanel.SetSpellEnabled(false);
@@ -404,6 +454,8 @@ public partial class Match : Node2D
     {
         bool wasSpectator = IsSpectator;
         bool firstSnapshot = _snapshot == null;
+        bool turnChanged = _snapshot?.Turn.Round != snapshot.Turn.Round ||
+            _snapshot?.Turn.ActivePlayerId != snapshot.Turn.ActivePlayerId;
         _snapshot = snapshot;
         _localWizard = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == _localPlayerId);
         var active = snapshot.Wizards.SingleOrDefault(w => w.PlayerId == snapshot.Turn.ActivePlayerId);
@@ -443,13 +495,18 @@ public partial class Match : Node2D
         {
             if (!firstSnapshot && wasSpectator)
                 _leftPanel.ShowPlayerControls();
-            _arenaCamera.FocusPlayer(_wizardViews[_localPlayerId].GlobalPosition);
-            RenderPlayerHud();
-            if (!_castModal.Visible)
+            if (turnChanged)
             {
-                if (_localWizard.Health == 0)
-                    ChangeInputMode(InputMode.Default);
-                else if (_inputMode == InputMode.SelectingDestination)
+                ChangeInputMode(InputMode.Default);
+                _leftPanel.ClearSelection();
+                _leftPanel.SetCastStatus(string.Empty);
+            }
+            if (firstSnapshot || wasSpectator || IsMyTurn)
+                _arenaCamera.FocusPlayer(_wizardViews[_localPlayerId].GlobalPosition);
+            RenderPlayerHud();
+            if (CanAct)
+            {
+                if (_inputMode == InputMode.SelectingDestination)
                     PreviewMovement();
                 else if (_inputMode is InputMode.SpellPreview or InputMode.CastingSpell)
                     PreviewSpell();
@@ -477,7 +534,7 @@ public partial class Match : Node2D
     private void RenderPlayerHud()
     {
         _leftPanel.SetHealth(_localWizard.Health, _localWizard.MaxHealth);
-        _leftPanel.SetActionsEnabled(!_actionPending && _localWizard.Health > 0);
+        RefreshActions();
         if (_isOffline)
             RenderInventory(_controller.InventoryFor(_localPlayerId).ToArray());
     }
@@ -488,6 +545,7 @@ public partial class Match : Node2D
         {
             _leftPanel.SetWords(inventory, Registry);
             _displayedWords = inventory;
+            RefreshActions();
         }
     }
 
@@ -507,12 +565,13 @@ public partial class Match : Node2D
 
         if (_network.RequestCast(request) != Error.Ok)
         {
+            RefreshActions();
             _leftPanel.SetCastStatus("Не удалось отправить ответ хосту.");
             return;
         }
 
         _actionPending = true;
-        _leftPanel.SetActionsEnabled(false);
+        RefreshActions();
         _leftPanel.SetCastStatus("Проверяем ответ…");
     }
 
@@ -538,7 +597,7 @@ public partial class Match : Node2D
     {
         _actionPending = false;
         if (IsSpectator) return;
-        _leftPanel.SetActionsEnabled(_localWizard.Health > 0);
+        RefreshActions();
         _leftPanel.SetCastStatus(outcome switch
         {
             CastOutcome.Applied => "Заклинание применено.",

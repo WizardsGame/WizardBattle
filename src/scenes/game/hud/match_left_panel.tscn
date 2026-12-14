@@ -121,3 +121,10 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 text = "Заклинание"
+
+[node name="EndTurnButton" type="Button" parent="PanelMargin/PanelLayout/ActionButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(150, 40)
+text = "Завершить ход"

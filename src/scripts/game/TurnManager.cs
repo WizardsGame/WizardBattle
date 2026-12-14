@@ -14,6 +14,8 @@ internal sealed class TurnManager
 
     public int Round { get; private set; } = 1;
     public int? ActivePlayerId => _index < 0 ? null : _order[_index];
+    public bool HasMoved { get; private set; }
+    public bool HasCast { get; private set; }
 
     public TurnManager(IEnumerable<int> players, int maxRound, Func<int, bool> canPlay)
     {
@@ -22,6 +24,12 @@ internal sealed class TurnManager
         _canPlay = canPlay;
         Advance();
     }
+
+    public bool CanMove(int playerId) => ActivePlayerId == playerId && !HasMoved && _canPlay(playerId);
+    public bool CanCast(int playerId) => ActivePlayerId == playerId && !HasCast && _canPlay(playerId);
+
+    public void RecordMove() => HasMoved = true;
+    public void RecordCast() => HasCast = true;
 
     public bool TryEndTurn(int playerId)
     {
@@ -35,6 +43,9 @@ internal sealed class TurnManager
 
     private void Advance()
     {
+        HasMoved = false;
+        HasCast = false;
+
         // Не больше одного обхода, даже если выбыли все игроки.
         for (int step = 1; step <= _order.Length; step++)
         {

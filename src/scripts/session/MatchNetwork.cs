@@ -28,6 +28,8 @@ public partial class MatchNetwork : Node
     public event Action<MatchSnapshot> SnapshotReceived;
     public event Action<int, Vector2I> MoveRequested;
     public event Action<bool> MoveResolved;
+    public event Action<int, int> EndTurnRequested;
+    public event Action<bool> EndTurnResolved;
     public event Action<int, CastRequest> CastRequested;
     public event Action<CastOutcome> CastResolved;
     public event Action<InventoryWordData[]> InventoryReceived;
@@ -192,6 +194,33 @@ public partial class MatchNetwork : Node
             GD.PushError($"Ошибка чтения состояния матча: {exception.Message}");
             Callable.From(LeaveMatch).CallDeferred();
         }
+    }
+
+    public Error RequestEndTurn(int round)
+    {
+        if (_session.IsHost || !AreScenesReady) return Error.Unavailable;
+        return RpcId(HostId, MethodName.ReceiveEndTurn, round);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveEndTurn(int round)
+    {
+        int playerId = Multiplayer.GetRemoteSenderId();
+        if (!_lobby.IsHosting || !AreScenesReady || !_session.Players.ContainsKey(playerId)) return;
+        EndTurnRequested?.Invoke(playerId, round);
+    }
+
+    public void SendEndTurnResult(int playerId, bool accepted)
+    {
+        if (AreScenesReady)
+            SendToPlayer(playerId, MethodName.ReceiveEndTurnResult, accepted);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveEndTurnResult(bool accepted)
+    {
+        if (!_session.IsHost && AreScenesReady)
+            EndTurnResolved?.Invoke(accepted);
     }
 
     public Error RequestMove(Vector2I target)

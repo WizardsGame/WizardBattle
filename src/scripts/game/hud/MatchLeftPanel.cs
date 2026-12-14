@@ -13,12 +13,14 @@ public partial class MatchLeftPanel : PanelContainer
     private Label _turnStatus;
     private Label _castStatus;
     private Button _spellButton;
+    private Button _endTurnButton;
     private readonly ButtonGroup _spells = new();
 
     public event Action MovementRequested;
     public event Action<string, SpellOption> OptionSelected;
     public event Action SelectionCleared;
     public event Action SpellRequested;
+    public event Action EndTurnRequested;
 
     public override void _Ready()
     {
@@ -31,13 +33,17 @@ public partial class MatchLeftPanel : PanelContainer
         _spellButton.Disabled = true;
         GetNode<Button>("%MovementButton").Pressed += () => MovementRequested?.Invoke();
         _spellButton.Pressed += () => SpellRequested?.Invoke();
+        _endTurnButton = GetNode<Button>("%EndTurnButton");
+        _endTurnButton.Pressed += () => EndTurnRequested?.Invoke();
     }
 
-    public void SetActionsEnabled(bool enabled)
+    public void SetActionsEnabled(bool canMove, bool canCast, bool canEndTurn)
     {
-        GetNode<Button>("%MovementButton").Disabled = !enabled;
+        GetNode<Button>("%MovementButton").Disabled = !canMove;
+        _endTurnButton.Disabled = !canEndTurn;
+        if (!canCast) SetSpellEnabled(false);
         foreach (var button in _spells.GetButtons())
-            button.Disabled = !enabled;
+            button.Disabled = !canCast;
     }
 
     public void SetSpellEnabled(bool enabled) => _spellButton.Disabled = !enabled;

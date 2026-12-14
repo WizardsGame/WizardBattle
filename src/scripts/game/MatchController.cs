@@ -29,7 +29,7 @@ internal sealed class MatchController
     public MatchSnapshot CreateSnapshot() => new(
         Map.Id,
         _settings,
-        new TurnSnapshot(Turns.Round, Turns.ActivePlayerId),
+        new TurnSnapshot(Turns.Round, Turns.ActivePlayerId, Turns.HasMoved, Turns.HasCast),
         _wizards.Select(pair =>
         {
             var wizard = pair.Value;
@@ -149,11 +149,12 @@ internal sealed class MatchController
     {
         collected = false;
         // Предпросмотр мог устареть, поэтому проверяем достижимость по текущей карте.
-        if (!_wizards.TryGetValue(playerId, out var wizard) || wizard.Health == 0 ||
+        if (!Turns.CanMove(playerId) || !_wizards.TryGetValue(playerId, out var wizard) ||
             !Map.IsWithinBoundary(target) || !GetMovementRange(wizard).Cells.ContainsKey(target))
             return false;
 
         wizard.CurPosition = target;
+        Turns.RecordMove();
         collected = TryCollect(playerId, target);
         return true;
     }
@@ -172,12 +173,14 @@ internal sealed class MatchController
 
     public CastResult SubmitCast(int playerId, CastRequest request)
     {
-        if (!_resolvers.TryGetValue(playerId, out var resolver) || _wizards[playerId].Health == 0 ||
+        if (!Turns.CanCast(playerId) || !_resolvers.TryGetValue(playerId, out var resolver) ||
             !Map.IsWithinBoundary(request.TargetCell))
             return CastResult.Rejected(null);
 
         var caster = _wizards[playerId];
         var result = resolver.Submit(request, BuildContext(caster, request.TargetCell));
+        if (result.Outcome is CastOutcome.Applied or CastOutcome.Miscast)
+            Turns.RecordCast();
         Turns.SkipUnavailablePlayer();
         if (result.Outcome == CastOutcome.Applied)
             TryCollect(playerId, caster.CurPosition);
