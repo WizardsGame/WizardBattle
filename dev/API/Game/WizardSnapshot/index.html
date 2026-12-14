@@ -8,13 +8,13 @@
       
       
       
-        <link rel="canonical" href="https://wizardsgame.github.io/WizardBattle/dev/API/Player/WizardPlayer/">
+        <link rel="canonical" href="https://wizardsgame.github.io/WizardBattle/dev/API/Game/WizardSnapshot/">
       
       
-        <link rel="prev" href="../../Maps/WallCell/">
+        <link rel="prev" href="../Wizard/">
       
       
-        <link rel="next" href="../../Session/GameSession/">
+        <link rel="next" href="../WizardState/">
       
       
         
@@ -25,7 +25,7 @@
     
     
       
-        <title>WizardPlayer - Wizard Battle</title>
+        <title>WizardSnapshot - Wizard Battle</title>
       
     
     
@@ -70,7 +70,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#wizardplayer" class="md-skip">
+        <a href="#wizardsnapshot" class="md-skip">
           Перейти к содержанию
         </a>
       
@@ -110,7 +110,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              WizardPlayer
+              WizardSnapshot
             
           </span>
         </div>
@@ -301,8 +301,6 @@
       
         
       
-        
-      
     
     
     
@@ -356,8 +354,10 @@
                 
   
   
+    
   
   
+  
     
     
       
@@ -401,15 +401,25 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" checked>
         
           
           <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
@@ -430,7 +440,7 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_2_2">
             <span class="md-nav__icon md-icon"></span>
             
@@ -448,7 +458,35 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/CastContext/" class="md-nav__link">
+      <a href="../ArenaCamera/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ArenaCamera
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CastContext/" class="md-nav__link">
         
   
   
@@ -476,7 +514,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/CastOutcome/" class="md-nav__link">
+      <a href="../CastOutcome/" class="md-nav__link">
         
   
   
@@ -504,7 +542,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/CastRequest/" class="md-nav__link">
+      <a href="../CastRequest/" class="md-nav__link">
         
   
   
@@ -532,7 +570,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/CastResult/" class="md-nav__link">
+      <a href="../CastResult/" class="md-nav__link">
         
   
   
@@ -560,7 +598,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/Fireball/" class="md-nav__link">
+      <a href="../Fireball/" class="md-nav__link">
         
   
   
@@ -588,7 +626,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/Heal/" class="md-nav__link">
+      <a href="../Heal/" class="md-nav__link">
         
   
   
@@ -616,7 +654,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/InputMode/" class="md-nav__link">
+      <a href="../InputMode/" class="md-nav__link">
         
   
   
@@ -644,7 +682,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/InventoryWord/" class="md-nav__link">
+      <a href="../InventoryWord/" class="md-nav__link">
         
   
   
@@ -672,7 +710,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/InventoryWordData/" class="md-nav__link">
+      <a href="../InventoryWordData/" class="md-nav__link">
         
   
   
@@ -700,7 +738,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/Magic/" class="md-nav__link">
+      <a href="../Magic/" class="md-nav__link">
         
   
   
@@ -728,7 +766,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/MagicBolt/" class="md-nav__link">
+      <a href="../MagicBolt/" class="md-nav__link">
         
   
   
@@ -756,7 +794,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/Match/" class="md-nav__link">
+      <a href="../Match/" class="md-nav__link">
         
   
   
@@ -784,7 +822,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/MatchLeftPanel/" class="md-nav__link">
+      <a href="../MatchLeftPanel/" class="md-nav__link">
         
   
   
@@ -812,7 +850,63 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/Punishment/" class="md-nav__link">
+      <a href="../MatchSnapshot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MatchSnapshot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PickupSnapshot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PickupSnapshot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Punishment/" class="md-nav__link">
         
   
   
@@ -840,7 +934,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/SpellOption/" class="md-nav__link">
+      <a href="../SpellOption/" class="md-nav__link">
         
   
   
@@ -868,7 +962,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/SpellRegistry/" class="md-nav__link">
+      <a href="../SpellRegistry/" class="md-nav__link">
         
   
   
@@ -896,7 +990,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/SpellType/" class="md-nav__link">
+      <a href="../SpellType/" class="md-nav__link">
         
   
   
@@ -924,7 +1018,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/Teleport/" class="md-nav__link">
+      <a href="../Teleport/" class="md-nav__link">
         
   
   
@@ -952,7 +1046,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Game/Wizard/" class="md-nav__link">
+      <a href="../Wizard/" class="md-nav__link">
         
   
   
@@ -977,10 +1071,135 @@
                 
   
   
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WizardSnapshot
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WizardSnapshot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Содержание">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Содержание
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Конструкторы
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Свойства
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
   
   
     <li class="md-nav__item">
-      <a href="../../Game/WordPickup/" class="md-nav__link">
+      <a href="../WizardState/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WizardState
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../WordPickup/" class="md-nav__link">
         
   
   
@@ -1874,179 +2093,12 @@
                 
   
   
-    
-  
   
   
     
     
       
         
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Player
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_2_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Player
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    WizardPlayer
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    WizardPlayer
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Содержание">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Содержание
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Свойства
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_2" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Методы
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Связанные типы
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
       
         
       
@@ -2062,10 +2114,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
         
           
-          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
             
   
   
@@ -2083,8 +2135,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2165,6 +2217,34 @@
     
   
     LobbySettings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Session/MatchNetwork/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MatchNetwork
   
 
     
@@ -2646,7 +2726,7 @@
   <a href="#_1" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Свойства
+        Конструкторы
       
     </span>
   </a>
@@ -2657,18 +2737,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Методы
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Связанные типы
+        Свойства
       
     </span>
   </a>
@@ -2693,31 +2762,22 @@
 
 
 <!-- Generated by DocGenerator -->
-<h1 id="wizardplayer">WizardPlayer</h1>
-<p><a href="../../">Справочник</a> · Player</p>
-<p><a href="https://github.com/WizardsGame/WizardBattle/blob/6402ac6bb5bf6f16c54ad2cf2f23800fadf5a3c4/src/scripts/player/WizardPlayer.cs">WizardPlayer.cs</a></p>
-<p>Базовые типы — <code>Wizard</code></p>
-<h2 id="_1">Свойства</h2>
+<h1 id="wizardsnapshot">WizardSnapshot</h1>
+<p><a href="../../">Справочник</a> · Game</p>
+<p><a href="https://github.com/WizardsGame/WizardBattle/blob/9923bec0da3c5fd6876d9259b80e45a8e5c7f99c/src/scripts/game/MatchSnapshot.cs">MatchSnapshot.cs</a></p>
+<h2 id="_1">Конструкторы</h2>
 <ul>
-<li><code>public static WizardPlayer Instance { get; private set; }</code></li>
+<li><code>public WizardSnapshot(int PlayerId, string Name, int X, int Y, int Health, int MaxHealth)</code></li>
 </ul>
-<h2 id="_2">Методы</h2>
+<h2 id="_2">Свойства</h2>
 <ul>
-<li><code>public override void _Ready()</code></li>
-<li><code>public override void _ExitTree()</code></li>
-<li><code>public Dictionary&lt;Vector2I, int&gt; CalculateReachableCells(MapData map, List&lt;Wizard&gt; otherWizards)</code></li>
-<li><code>public List&lt;Vector2I&gt; GetPathTo(Vector2I targetCell)</code></li>
-<li><code>public bool IsCellReachable(Vector2I targetCell)</code></li>
-</ul>
-<h2 id="_3">Связанные типы</h2>
-<pre class="mermaid"><code>classDiagram
-    Wizard &lt;|-- WizardPlayer
-    WizardPlayer ..&gt; MapData
-    WizardPlayer ..&gt; VirtualCell</code></pre>
-<ul>
-<li><a href="../../Game/Wizard/">Wizard</a></li>
-<li><a href="../../Maps/MapData/">MapData</a></li>
-<li><a href="../../Maps/VirtualCell/">VirtualCell</a></li>
+<li><code>public int PlayerId { get; init; }</code></li>
+<li><code>public string Name { get; init; }</code></li>
+<li><code>public int X { get; init; }</code></li>
+<li><code>public int Y { get; init; }</code></li>
+<li><code>public int Health { get; init; }</code></li>
+<li><code>public int MaxHealth { get; init; }</code></li>
+<li><code>public Vector2I CurPosition { get; }</code></li>
 </ul>
 
 
