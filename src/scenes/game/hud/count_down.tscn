@@ -1,0 +1,25 @@
+[gd_scene format=3 uid="uid://ctvlujmlnwi62"]
+
+[ext_resource type="Script" uid="uid://dcjidqtj7l1w1" path="res://src/scripts/game/hud/CountDown.cs" id="1_script"]
+
+[node name="CountDown" type="HBoxContainer" unique_id=536158433]
+custom_minimum_size = Vector2(0, 24)
+theme_override_constants/separation = 10
+script = ExtResource("1_script")
+
+[node name="TimeLabel" type="Label" parent="." unique_id=536158434]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "01:00"
+vertical_alignment = 1
+
+[node name="TimeBar" type="ProgressBar" parent="." unique_id=536158435]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(50, 8)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 60.0
+value = 60.0
+show_percentage = false

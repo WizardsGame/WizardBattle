@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://h58o5xi44v3s"]
+
+[ext_resource type="Script" uid="uid://d4jjbfw0ksdvk" path="res://src/scripts/game/hud/InventoryWord.cs" id="1_word"]
+
+[node name="InventoryWord" type="VBoxContainer" unique_id=1418046528]
+size_flags_horizontal = 3
+script = ExtResource("1_word")
+
+[node name="WordButton" type="Button" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+toggle_mode = true
+text = "▶ Слово"
+alignment = 0
+autowrap_mode = 3
+
+[node name="Options" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2

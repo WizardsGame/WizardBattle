@@ -1,0 +1,25 @@
+[gd_scene format=3 uid="uid://5k5l45s2l75e"]
+
+[ext_resource type="Script" uid="uid://byqult3lnckml" path="res://src/scripts/game/Wizard.cs" id="1_i2q1l"]
+[ext_resource type="Texture2D" uid="uid://c1divw4agfb41" path="res://src/assets/temporary_wizard.png" id="2_okkt1"]
+
+[node name="Wizard" type="Node2D" unique_id=221284188]
+script = ExtResource("1_i2q1l")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1920189667]
+scale = Vector2(0.206, 0.2)
+texture = ExtResource("2_okkt1")
+
+[node name="NameLabel" type="Label" parent="." unique_id=200422044]
+z_index = 2
+offset_left = -48.0
+offset_top = -32.0
+offset_right = 48.0
+offset_bottom = -16.0
+mouse_filter = 2
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="SelectionIndicator" type="Sprite2D" parent="." unique_id=1620565146]
